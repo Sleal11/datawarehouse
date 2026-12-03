@@ -83,21 +83,36 @@
   }
 
   // ------------------------------------------------------------------ API
+  // La página debe abrirse a través de dashboard/server.py: sin él no existe /api
+  const SIN_SERVIDOR = "No hay conexión con el servidor del panel. Ejecute «python dashboard/server.py» en la raíz " +
+    "del proyecto y abra http://127.0.0.1:8000 (no abra index.html directamente ni con la vista previa del editor).";
+
+  async function pedir(url, opciones) {
+    if (location.protocol === "file:") throw new Error(SIN_SERVIDOR);
+    let resp;
+    try {
+      resp = await fetch(url, opciones);
+    } catch (err) {
+      throw new Error(SIN_SERVIDOR);   // servidor detenido o página servida por otro programa
+    }
+    const data = await resp.json().catch(() => null);
+    if (data === null) throw new Error(SIN_SERVIDOR);   // respondió algo que no es la API del panel
+    return { resp, data };
+  }
+
   async function api(path, params) {
     const q = params ? new URLSearchParams(params).toString() : "";
-    const resp = await fetch(`/api/${path}${q ? `?${q}` : ""}`, { headers: { Accept: "application/json" } });
-    const data = await resp.json().catch(() => ({}));
+    const { resp, data } = await pedir(`/api/${path}${q ? `?${q}` : ""}`, { headers: { Accept: "application/json" } });
     if (!resp.ok) throw new Error(data.error || `Error ${resp.status}`);
     return data;
   }
 
   async function post(path, body) {
-    const resp = await fetch(`/api/${path}`, {
+    const { resp, data } = await pedir(`/api/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body || {}),
     });
-    const data = await resp.json().catch(() => ({}));
     if (!resp.ok || data.ok === false) throw new Error(data.error || `Error ${resp.status}`);
     return data.resultado;
   }

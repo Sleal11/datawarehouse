@@ -544,6 +544,7 @@ docker compose down -v     # elimina también los volúmenes
 | `password authentication failed` | Cambió las contraseñas de `.env` después de crear los contenedores: `docker compose down -v` y vuelva a empezar. |
 | `Las bases operativas ya tienen datos` | Use `python scripts/seed_data.py --reset`. |
 | Datos del DWH que ya no existen en el origen (tras `seed_data.py --reset`) | `python scripts/init_databases.py --reset --solo dwh` y vuelva a ejecutar el ETL. |
+| El panel muestra «Failed to fetch» o «No hay conexión con el servidor del panel» | Se abrió `index.html` directamente o con la vista previa del editor. Ejecute `python dashboard/server.py` desde la raíz del proyecto y abra http://127.0.0.1:8000. |
 | El panel muestra «No se pudo conectar al Data Warehouse» | Levante los contenedores (`docker compose up -d --wait`) y recargue la página. |
 | `Address already in use` al iniciar el panel | Use otro puerto: `python dashboard/server.py --port 8080`. |
 
