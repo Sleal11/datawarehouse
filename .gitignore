@@ -1,0 +1,19 @@
+# Credenciales locales
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Logs del ETL
+logs/
+*.log
+
+# Editores / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

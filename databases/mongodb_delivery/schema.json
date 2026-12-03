@@ -1,0 +1,228 @@
+{
+  "_descripcion": "MoviGo Delivery - Base operativa MongoDB. Validadores $jsonSchema e índices por colección. Lo aplica scripts/init_databases.py.",
+  "colecciones": {
+    "clientes": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["codigo", "nombre_completo", "correo", "fecha_registro", "actualizado_en"],
+          "properties": {
+            "codigo": {"bsonType": "string", "description": "Código de negocio del cliente (CLI-D-00001)"},
+            "nombre_completo": {"bsonType": "string"},
+            "documento_identidad": {"bsonType": ["string", "null"], "description": "Cédula tal como la escribe el usuario"},
+            "correo": {"bsonType": "string"},
+            "telefono": {"bsonType": ["string", "null"]},
+            "direcciones": {
+              "bsonType": "array",
+              "items": {
+                "bsonType": "object",
+                "required": ["ciudad", "sector"],
+                "properties": {
+                  "alias": {"bsonType": "string"},
+                  "ciudad": {"bsonType": "string"},
+                  "sector": {"bsonType": "string"},
+                  "referencia": {"bsonType": "string"},
+                  "principal": {"bsonType": "bool"}
+                }
+              }
+            },
+            "fecha_registro": {"bsonType": "date"},
+            "activo": {"bsonType": "bool"},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["codigo", 1]], "unico": true},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "comercios": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["codigo", "nombre", "categoria", "direccion", "comision_pct", "actualizado_en"],
+          "properties": {
+            "codigo": {"bsonType": "string"},
+            "nombre": {"bsonType": "string"},
+            "categoria": {"enum": ["restaurante", "comida_rapida", "cafeteria", "farmacia", "supermercado", "licoreria"]},
+            "tipo_cocina": {"bsonType": ["string", "null"]},
+            "direccion": {
+              "bsonType": "object",
+              "required": ["ciudad", "sector"],
+              "properties": {
+                "ciudad": {"bsonType": "string"},
+                "sector": {"bsonType": "string"},
+                "referencia": {"bsonType": "string"}
+              }
+            },
+            "telefono": {"bsonType": ["string", "null"]},
+            "calificacion": {"bsonType": ["double", "int"], "minimum": 1, "maximum": 5},
+            "comision_pct": {"bsonType": ["double", "int"], "minimum": 0, "maximum": 100},
+            "activo": {"bsonType": "bool"},
+            "fecha_alta": {"bsonType": "date"},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["codigo", 1]], "unico": true},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "productos": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["codigo", "comercio_id", "nombre", "categoria", "precio", "actualizado_en"],
+          "properties": {
+            "codigo": {"bsonType": "string"},
+            "comercio_id": {"bsonType": "objectId"},
+            "nombre": {"bsonType": "string"},
+            "categoria": {"bsonType": "string"},
+            "precio": {"bsonType": ["double", "int"], "minimum": 0},
+            "disponible": {"bsonType": "bool"},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["codigo", 1]], "unico": true},
+        {"campos": [["comercio_id", 1]], "unico": false},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "repartidores": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["codigo", "nombre_completo", "vehiculo", "ciudad", "estado", "actualizado_en"],
+          "properties": {
+            "codigo": {"bsonType": "string"},
+            "nombre_completo": {"bsonType": "string"},
+            "documento_identidad": {"bsonType": ["string", "null"]},
+            "telefono": {"bsonType": ["string", "null"]},
+            "vehiculo": {
+              "bsonType": "object",
+              "required": ["tipo"],
+              "properties": {
+                "tipo": {"enum": ["moto", "bicicleta", "carro"]},
+                "placa": {"bsonType": ["string", "null"]}
+              }
+            },
+            "ciudad": {"bsonType": "string"},
+            "calificacion": {"bsonType": ["double", "int"], "minimum": 1, "maximum": 5},
+            "estado": {"enum": ["activo", "inactivo"]},
+            "fecha_ingreso": {"bsonType": "date"},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["codigo", 1]], "unico": true},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "pedidos": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["codigo", "cliente_id", "comercio_id", "fecha_pedido", "estado", "detalles", "total", "actualizado_en"],
+          "properties": {
+            "codigo": {"bsonType": "string"},
+            "cliente_id": {"bsonType": "objectId"},
+            "comercio_id": {"bsonType": "objectId"},
+            "fecha_pedido": {"bsonType": "date", "description": "Fecha en UTC"},
+            "estado": {"enum": ["pendiente", "preparando", "en_camino", "entregado", "cancelado", "rechazado_comercio"]},
+            "direccion_entrega": {
+              "bsonType": "object",
+              "required": ["ciudad", "sector"],
+              "properties": {
+                "ciudad": {"bsonType": "string"},
+                "sector": {"bsonType": "string"},
+                "referencia": {"bsonType": "string"}
+              }
+            },
+            "detalles": {
+              "bsonType": "array",
+              "minItems": 1,
+              "items": {
+                "bsonType": "object",
+                "required": ["producto_id", "nombre_producto", "cantidad", "precio_unitario"],
+                "properties": {
+                  "producto_id": {"bsonType": "objectId"},
+                  "nombre_producto": {"bsonType": "string"},
+                  "cantidad": {"bsonType": "int", "minimum": 1},
+                  "precio_unitario": {"bsonType": ["double", "int"]},
+                  "subtotal": {"bsonType": ["double", "int"]},
+                  "notas": {"bsonType": ["string", "null"]}
+                }
+              }
+            },
+            "subtotal": {"bsonType": ["double", "int"]},
+            "costo_envio": {"bsonType": ["double", "int"]},
+            "descuento": {"bsonType": ["double", "int"]},
+            "propina": {"bsonType": ["double", "int"]},
+            "total": {"bsonType": ["double", "int"]},
+            "cupon": {"bsonType": ["string", "null"]},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["codigo", 1]], "unico": true},
+        {"campos": [["cliente_id", 1]], "unico": false},
+        {"campos": [["comercio_id", 1]], "unico": false},
+        {"campos": [["fecha_pedido", 1]], "unico": false},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "pagos": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["pedido_id", "metodo", "monto", "estado", "fecha", "actualizado_en"],
+          "properties": {
+            "pedido_id": {"bsonType": "objectId"},
+            "metodo": {"enum": ["cash", "credit_card", "debit_card", "mobile_payment", "wallet"]},
+            "monto": {"bsonType": ["double", "int"], "minimum": 0},
+            "moneda": {"bsonType": "string"},
+            "estado": {"enum": ["pending", "approved", "declined", "refunded"]},
+            "referencia": {"bsonType": ["string", "null"]},
+            "fecha": {"bsonType": "date"},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["pedido_id", 1]], "unico": false},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    },
+    "entregas": {
+      "validador": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["pedido_id", "estado", "fecha_asignacion", "actualizado_en"],
+          "properties": {
+            "pedido_id": {"bsonType": "objectId"},
+            "repartidor_id": {"bsonType": ["objectId", "null"]},
+            "estado": {"enum": ["asignada", "en_ruta", "entregada", "fallida", "cancelada"]},
+            "fecha_asignacion": {"bsonType": "date"},
+            "fecha_recogida": {"bsonType": ["date", "null"]},
+            "fecha_entrega": {"bsonType": ["date", "null"]},
+            "distancia_km": {"bsonType": ["double", "int", "null"]},
+            "tiempo_estimado_min": {"bsonType": ["int", "null"]},
+            "calificacion_repartidor": {"bsonType": ["int", "null"], "minimum": 1, "maximum": 5},
+            "actualizado_en": {"bsonType": "date"}
+          }
+        }
+      },
+      "indices": [
+        {"campos": [["pedido_id", 1]], "unico": true},
+        {"campos": [["repartidor_id", 1]], "unico": false},
+        {"campos": [["actualizado_en", 1]], "unico": false}
+      ]
+    }
+  }
+}
