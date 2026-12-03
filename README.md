@@ -26,9 +26,10 @@ cliente* en las dos apps), y los carga sin duplicados en un **Data Warehouse Pos
 11. [Cómo generar los datos de prueba](#11-cómo-generar-los-datos-de-prueba)
 12. [Cómo ejecutar el proceso ETL](#12-cómo-ejecutar-el-proceso-etl)
 13. [Cómo realizar las consultas analíticas](#13-cómo-realizar-las-consultas-analíticas)
-14. [Pruebas y verificación](#14-pruebas-y-verificación)
-15. [Guion de demostración](#15-guion-de-demostración)
-16. [Solución de problemas](#16-solución-de-problemas)
+14. [Panel web de análisis](#14-panel-web-de-análisis)
+15. [Pruebas y verificación](#15-pruebas-y-verificación)
+16. [Guion de demostración](#16-guion-de-demostración)
+17. [Solución de problemas](#17-solución-de-problemas)
 
 Documentación detallada en [`documentation/`](documentation):
 
@@ -40,6 +41,7 @@ Documentación detallada en [`documentation/`](documentation):
 | [04_proceso_etl.md](documentation/04_proceso_etl.md) | Extracción incremental, reglas de limpieza y homologación, UPSERT, bitácora |
 | [05_pruebas_y_resultados.md](documentation/05_pruebas_y_resultados.md) | Estrategia de pruebas y resultados reales |
 | [06_resultados_consultas.md](documentation/06_resultados_consultas.md) | Resultados reales de las 17 consultas analíticas |
+| [07_panel_web.md](documentation/07_panel_web.md) | Interfaz web: arquitectura, secciones, API y decisiones de diseño |
 
 ---
 
@@ -67,6 +69,7 @@ alimenta con un proceso ETL automático, repetible y trazable.
 | Data Warehouse | PostgreSQL 16 | Modelo estrella, funciones de ventana, `ROLLUP` y `GROUPING SETS` |
 | ETL y scripts | Python 3.10+ | `psycopg2-binary`, `pymongo`, `python-dotenv` (sin frameworks) |
 | Infraestructura | Docker + Docker Compose | Los tres servidores en contenedores independientes |
+| Panel web | Python `http.server` + HTML/CSS/JS | Interfaz sobre el DWH, gráficos SVG propios (sin dependencias nuevas) |
 | Diagramas | Mermaid | GitHub los muestra directamente en los archivos `.md` |
 
 ## 3. Arquitectura del sistema
@@ -251,6 +254,10 @@ datawarehouse/
 │   ├── generate_new_activity.py         # Simula actividad nueva (demostración de la carga incremental)
 │   ├── run_queries.py                   # Ejecuta las consultas analíticas
 │   └── validate_etl.py                  # Pruebas de reconciliación, idempotencia y atomicidad
+├── dashboard/
+│   ├── server.py                        # Servidor HTTP + API JSON (sólo biblioteca estándar)
+│   ├── consultas.py                     # Consultas del panel sobre el DWH
+│   └── static/                          # index.html, styles.css, app.js, charts.js (gráficos SVG)
 ├── sql/analytical_queries/              # 17 consultas analíticas (.sql)
 ├── tests/test_transformacion.py         # Pruebas unitarias de limpieza, homologación e integración
 ├── documentation/                       # Documentación detallada y resultados
@@ -442,7 +449,37 @@ Los clientes que usan **ambos servicios** son el 27 % de los clientes y generan 
 conclusión solo es posible gracias a la integración de clientes en el DWH. Todos los resultados están en
 [documentation/06_resultados_consultas.md](documentation/06_resultados_consultas.md).
 
-## 14. Pruebas y verificación
+## 14. Panel web de análisis
+
+Interfaz web moderna sobre el Data Warehouse. Todas las cifras se leen del DWH en el momento; no hay datos fijos
+en la página. No requiere instalar nada adicional (usa la biblioteca estándar de Python y las mismas conexiones
+del ETL).
+
+```bash
+python dashboard/server.py
+```
+
+Luego abra **http://127.0.0.1:8000** en el navegador. Puerto o interfaz distintos:
+`python dashboard/server.py --port 8080` (o las variables `DASHBOARD_HOST` / `DASHBOARD_PORT` en `.env`).
+
+![Panel web de MoviGo](documentation/img/panel_resumen.png)
+
+| Sección | Contenido |
+|---|---|
+| **Resumen** | Monto cobrado y su reparto entre servicios, KPI, tendencia mensual, día de la semana, hora del día, zonas y métodos de pago (vista `dwh.vw_actividad_servicios`) |
+| **Clientes** | Resultado de la integración (cuentas → clientes únicos), segmentos «ambos servicios / solo viajes / solo delivery» y clientes con mayor gasto |
+| **Delivery** | KPI de pedidos, categorías de comercio, comercios y productos más vendidos (`fact_pedido`, `fact_detalle_pedido`) |
+| **Viajes** | KPI de viajes, categorías de tarifa, rutas más frecuentes y conductores (`fact_viaje`) |
+| **ETL y calidad** | Bitácora de ejecuciones, marcas de agua, filas por tabla e incidencias; botones para **simular actividad** y **ejecutar el ETL** desde la interfaz |
+
+Características: filtros por año, servicio y ciudad (se conservan en la URL), tema claro/oscuro, tooltips,
+vista de tabla en cada gráfico, navegación con teclado y diseño adaptable a móviles. Detalles en
+[documentation/07_panel_web.md](documentation/07_panel_web.md).
+
+> El servidor escucha sólo en `127.0.0.1` por defecto: los botones de la sección ETL escriben en las bases
+> operativas y en el DWH, por lo que el panel está pensado para uso local.
+
+## 15. Pruebas y verificación
 
 ```bash
 # Pruebas unitarias de las reglas de transformación (no requieren bases de datos)
@@ -463,7 +500,7 @@ python scripts/validate_etl.py --con-actividad  # además: actividad nueva + car
 
 Resultado: **34 de 34 pruebas superadas** (ver [documentation/05_pruebas_y_resultados.md](documentation/05_pruebas_y_resultados.md)).
 
-## 15. Guion de demostración
+## 16. Guion de demostración
 
 Secuencia completa desde cero, de unos 2 minutos:
 
@@ -478,6 +515,7 @@ python scripts/generate_new_activity.py  # 4) actividad nueva en ambas apps
 python -m etl.main                       # 5) carga incremental
 python scripts/run_queries.py 16 17      # 6) trazabilidad y calidad de datos
 python scripts/validate_etl.py           # 7) pruebas automáticas
+python dashboard/server.py               # 8) panel web en http://127.0.0.1:8000
 ```
 
 Para empezar de nuevo desde cero:
@@ -495,7 +533,7 @@ docker compose down        # conserva los datos
 docker compose down -v     # elimina también los volúmenes
 ```
 
-## 16. Solución de problemas
+## 17. Solución de problemas
 
 | Problema | Solución |
 |---|---|
@@ -505,6 +543,8 @@ docker compose down -v     # elimina también los volúmenes
 | `password authentication failed` | Cambió las contraseñas de `.env` después de crear los contenedores: `docker compose down -v` y vuelva a empezar. |
 | `Las bases operativas ya tienen datos` | Use `python scripts/seed_data.py --reset`. |
 | Datos del DWH que ya no existen en el origen (tras `seed_data.py --reset`) | `python scripts/init_databases.py --reset --solo dwh` y vuelva a ejecutar el ETL. |
+| El panel muestra «No se pudo conectar al Data Warehouse» | Levante los contenedores (`docker compose up -d --wait`) y recargue la página. |
+| `Address already in use` al iniciar el panel | Use otro puerto: `python dashboard/server.py --port 8080`. |
 
 ---
 
