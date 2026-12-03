@@ -1,7 +1,7 @@
 # 5. Pruebas y resultados
 
 Todas las salidas de este documento son **reales**: se obtuvieron ejecutando los scripts del repositorio sobre las
-bases levantadas con `docker compose`. Los valores de la actividad simulada varían en cada ejecución, porque
+bases levantadas con `docker compose`. La instalación local (sin Docker) se probó por separado (sección 5.8). Los valores de la actividad simulada varían en cada ejecución, porque
 `generate_new_activity.py` es aleatorio a propósito.
 
 Las secciones 5.3 a 5.5 muestran las primeras ejecuciones del proyecto, en orden. Las secciones 5.6 y 5.7
@@ -291,6 +291,21 @@ El panel (`python dashboard/server.py`) se probó contra el DWH real con Chromiu
 | Parámetro inválido (`anio=abc`) y ruta `/../.env` | `400` y `404` |
 
 Detalle en [07_panel_web.md](07_panel_web.md).
+
+### Instalación sin Docker
+
+Para comprobar la opción A del README se usó un servidor PostgreSQL limpio (sólo el usuario `postgres`, sin bases
+creadas, con el servidor en UTC) y un MongoDB sin autenticación, en los puertos por defecto (5432 y 27017), con la
+plantilla `.env.sin_docker.example`:
+
+| Prueba | Resultado |
+|---|---|
+| `python scripts/preparar_proyecto.py` desde cero | Creó `viajes_db` y `datawarehouse`, generó los datos y cargó el DWH en 7 s: 5,472 viajes, 4,796 pedidos, 308 cuentas → 240 clientes (los mismos números que con Docker) |
+| Zona horaria de las bases creadas | `America/Caracas` (igual que los contenedores) |
+| `python scripts/validate_etl.py --con-actividad` | 34 de 34 pruebas superadas |
+| Repetir `preparar_proyecto.py` | Conserva los datos y el ETL no inserta ni actualiza nada |
+| Panel web sobre esa instalación | Responde con los datos del DWH |
+| Servidor apagado | Mensaje claro en lugar de un error de Python |
 
 ## 5.9 Errores encontrados y corregidos durante el desarrollo
 

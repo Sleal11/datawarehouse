@@ -24,22 +24,37 @@ from etl.db import cliente_mongo, conectar_postgres
 DIR_BD = RAIZ_PROYECTO / "databases"
 
 
+ZONA_HORARIA = "America/Caracas"
+
+
 def asegurar_base_postgres(cfg: ConfigPostgres) -> None:
-    """Crea la base de datos si no existe (útil con PostgreSQL instalado localmente).
-    Con Docker la base ya la crea el contenedor y esta función no hace nada."""
+    """Crea la base de datos si no existe (PostgreSQL instalado localmente, sin Docker)
+    y fija su zona horaria en la de Venezuela, igual que los contenedores de Docker.
+    Con Docker la base ya existe y sólo se confirma la zona horaria."""
     try:
         conectar_postgres(cfg).close()
-        return
     except psycopg2.OperationalError as exc:
         if "does not exist" not in str(exc) and "no existe" not in str(exc):
             raise
-    print(f"  La base '{cfg.dbname}' no existe; creándola...")
-    admin = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
-    conn = conectar_postgres(admin)
+        print(f"  La base '{cfg.dbname}' no existe; creándola...")
+        admin = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
+        conn = conectar_postgres(admin)
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("CREATE DATABASE {} ENCODING 'UTF8' TEMPLATE template0")
+                        .format(sql.Identifier(cfg.dbname)))
+        conn.close()
+    # Las marcas de tiempo de la app de viajes las pone PostgreSQL (now()): se usan en hora de Venezuela
+    conn = conectar_postgres(cfg)
     conn.autocommit = True
-    with conn.cursor() as cur:
-        cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(cfg.dbname)))
-    conn.close()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("ALTER DATABASE {} SET timezone TO {}")
+                        .format(sql.Identifier(cfg.dbname), sql.Literal(ZONA_HORARIA)))
+    except psycopg2.Error as exc:
+        print(f"  Aviso: no se pudo fijar la zona horaria de '{cfg.dbname}': {exc}".rstrip())
+    finally:
+        conn.close()
 
 
 def ejecutar_sql(cfg: ConfigPostgres, ruta, sentencias_previas: list[str] | None = None) -> None:
@@ -112,7 +127,8 @@ def main() -> int:
             tareas[nombre](args.reset)
     except Exception as exc:  # noqa: BLE001 - mensaje claro para el usuario
         print(f"\nERROR al inicializar: {exc}", file=sys.stderr)
-        print("Verifique que los contenedores estén activos (docker compose ps) y el archivo .env.", file=sys.stderr)
+        print("Verifique que PostgreSQL y MongoDB estén en ejecución (servicios de Windows o "
+              "'docker compose ps') y los datos de conexión del archivo .env.", file=sys.stderr)
         return 1
     print("\nBases de datos inicializadas correctamente.")
     return 0

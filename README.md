@@ -68,7 +68,7 @@ alimenta con un proceso ETL automático, repetible y trazable.
 | BD operativa de delivery | MongoDB 7 | Documentos con validación `$jsonSchema` |
 | Data Warehouse | PostgreSQL 16 | Modelo estrella, funciones de ventana, `ROLLUP` y `GROUPING SETS` |
 | ETL y scripts | Python 3.10+ | `psycopg2-binary`, `pymongo`, `python-dotenv` (sin frameworks) |
-| Infraestructura | Docker + Docker Compose | Los tres servidores en contenedores independientes |
+| Infraestructura | Instalación local o Docker Compose | Los tres servidores: instalados en el equipo o en contenedores |
 | Panel web | Python `http.server` + HTML/CSS/JS | Interfaz sobre el DWH, gráficos SVG propios (sin dependencias nuevas) |
 | Diagramas | Mermaid | GitHub los muestra directamente en los archivos `.md` |
 
@@ -248,6 +248,7 @@ datawarehouse/
 │   ├── transformation/                  # limpieza, homologación, clientes, viajes, delivery, incidencias
 │   └── loading/                         # UPSERT genérico, dimensiones, hechos, bitácora
 ├── scripts/
+│   ├── preparar_proyecto.py             # Un solo comando: estructuras + datos de prueba + ETL
 │   ├── init_databases.py                # Crea las estructuras de las 3 bases
 │   ├── seed_data.py                     # Genera los datos de prueba
 │   ├── catalogos.py                     # Nombres, zonas, comercios y productos para los datos de prueba
@@ -261,24 +262,29 @@ datawarehouse/
 ├── sql/analytical_queries/              # 17 consultas analíticas (.sql)
 ├── tests/test_transformacion.py         # Pruebas unitarias de limpieza, homologación e integración
 ├── documentation/                       # Documentación detallada y resultados
-├── docker-compose.yml                   # 3 servidores de bases de datos
+├── docker-compose.yml                   # 3 servidores de bases de datos (opción Docker)
 ├── requirements.txt                     # Dependencias de Python
-├── .env.example                         # Plantilla de configuración (copiar a .env)
+├── .env.sin_docker.example              # Plantilla para PostgreSQL y MongoDB instalados en el equipo
+├── .env.example                         # Plantilla para Docker (copiar a .env)
 └── README.md
 ```
 
 ## 8. Requisitos para ejecutar el proyecto
 
+Hay dos formas de tener las bases de datos. Las dos cumplen igual los requisitos del proyecto: PostgreSQL para viajes
+y para el DWH, y MongoDB para delivery.
+
+| Opción | Qué instalar | Recomendada para |
+|---|---|---|
+| **A. Instalación local** | [PostgreSQL 16+](https://www.postgresql.org/download/windows/) y [MongoDB Community 7+](https://www.mongodb.com/try/download/community), con sus instaladores normales | **Windows** (no necesita virtualización ni WSL) |
+| **B. Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Equipos que ya usan Docker, Linux y macOS |
+
+En ambos casos se necesita además:
+
 | Software | Versión | Para qué |
 |---|---|---|
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine + Compose) | Docker 24+, Compose v2 | Ejecutar PostgreSQL y MongoDB |
-| [Python](https://www.python.org/downloads/) | 3.10 o superior | ETL y scripts |
+| [Python](https://www.python.org/downloads/) | 3.10 o superior (en Windows, marque *Add python.exe to PATH*) | ETL, scripts y panel web |
 | Git | cualquiera | Clonar el repositorio |
-
-Puertos libres en el equipo: **5433** (viajes), **5434** (DWH) y **27018** (MongoDB). Se pueden cambiar en `.env`.
-
-> Sin Docker también funciona: basta con tener PostgreSQL y MongoDB instalados localmente y poner sus datos de
-> conexión en `.env`. `init_databases.py` crea las bases de PostgreSQL si no existen.
 
 ## 9. Instalación y configuración
 
@@ -287,32 +293,69 @@ Puertos libres en el equipo: **5433** (viajes), **5434** (DWH) y **27018** (Mong
 git clone https://github.com/Sleal11/datawarehouse.git
 cd datawarehouse
 
-# 2. Crear el archivo de configuración y CAMBIAR las contraseñas
-cp .env.example .env            # en Windows (PowerShell): copy .env.example .env
-
-# 3. Crear un entorno virtual e instalar dependencias
-python -m venv .venv
-source .venv/bin/activate       # en Windows: .venv\Scripts\activate
+# 2. Instalar las dependencias de Python (opcional: dentro de un entorno virtual)
 pip install -r requirements.txt
 ```
 
-Variables principales de `.env`:
+### Opción A: PostgreSQL y MongoDB instalados en el equipo (sin Docker)
 
-| Variable | Ejemplo | Descripción |
-|---|---|---|
-| `VIAJES_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `5433`, `viajes_db` | PostgreSQL de viajes |
-| `DELIVERY_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `27018`, `delivery_db` | MongoDB de delivery |
-| `DELIVERY_DB_AUTH_SOURCE` | `admin` | Base donde se autentica el usuario de MongoDB |
-| `DWH_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `5434`, `datawarehouse` | Data Warehouse |
-| `ETL_UTC_OFFSET_HORAS` | `-4` | Desfase de la hora local (Venezuela) |
-| `ETL_LOG_LEVEL` | `INFO` | Detalle del log |
+1. **PostgreSQL**: ejecute el instalador y acepte las opciones por defecto (puerto **5432**). **Anote la contraseña**
+   que elija para el usuario `postgres`. No hace falta instalar Stack Builder.
+2. **MongoDB Community Server**: ejecute el instalador `.msi`, elija *Complete* y deje marcada la opción
+   *Install MongoD as a Service* (puerto **27017**, sin usuario). MongoDB Compass es opcional.
+3. Cree el archivo de configuración a partir de la plantilla para instalación local:
+
+   ```bash
+   copy .env.sin_docker.example .env       # Windows (PowerShell)
+   cp .env.sin_docker.example .env         # Linux / macOS
+   ```
+
+4. Abra `.env` y escriba la contraseña de `postgres` en `VIAJES_DB_PASSWORD` y `DWH_DB_PASSWORD`.
+
+Las dos bases PostgreSQL (`viajes_db` y `datawarehouse`) se crean solas en el mismo servidor, y en ellas se fija la
+zona horaria de Venezuela.
+
+### Opción B: Docker
+
+```bash
+cp .env.example .env            # en Windows (PowerShell): copy .env.example .env
+# cambie las contraseñas de .env y levante los 3 contenedores:
+docker compose up -d --wait
+```
+
+Usa los puertos **5433** (viajes), **5434** (DWH) y **27018** (MongoDB), para no chocar con instalaciones locales.
+
+### Variables de `.env`
+
+| Variable | Opción A (local) | Opción B (Docker) | Descripción |
+|---|---|---|---|
+| `VIAJES_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `5432`, `viajes_db`, `postgres` | `localhost`, `5433`, `viajes_db`, `viajes_admin` | PostgreSQL de viajes |
+| `DELIVERY_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `27017`, `delivery_db`, sin usuario | `localhost`, `27018`, `delivery_db`, `delivery_admin` | MongoDB de delivery |
+| `DELIVERY_DB_AUTH_SOURCE` | `admin` | `admin` | Base donde se autentica el usuario de MongoDB |
+| `DWH_DB_HOST/PORT/NAME/USER/PASSWORD` | `localhost`, `5432`, `datawarehouse`, `postgres` | `localhost`, `5434`, `datawarehouse`, `dwh_admin` | Data Warehouse |
+| `ETL_UTC_OFFSET_HORAS` | `-4` | `-4` | Desfase de la hora local (Venezuela) |
+| `ETL_LOG_LEVEL` | `INFO` | `INFO` | Detalle del log |
 
 ## 10. Cómo iniciar las bases de datos
 
-```bash
-# Levantar los 3 contenedores y esperar a que estén listos
-docker compose up -d --wait
+**Forma rápida: un solo comando** (sirve para las dos opciones):
 
+```bash
+python scripts/preparar_proyecto.py
+```
+
+El comando hace todo en orden:
+1. Comprueba la conexión con PostgreSQL y MongoDB.
+2. Crea bases, tablas, colecciones, validadores e índices.
+3. Genera los datos de prueba si las bases están vacías.
+4. Ejecuta el ETL.
+
+Tarda menos de 10 segundos y puede repetirse sin duplicar nada. Después sólo falta abrir el panel con
+`python dashboard/server.py` (ver la sección 14).
+
+**Paso a paso** (lo mismo que hace el comando anterior):
+
+```bash
 # Crear tablas, colecciones, validadores, índices, dimensiones y hechos
 python scripts/init_databases.py
 ```
@@ -404,8 +447,9 @@ python scripts/run_queries.py 01 07 08        # ejecutar algunas
 python scripts/run_queries.py --markdown      # salida en tablas Markdown
 ```
 
-También se pueden ejecutar desde cualquier cliente SQL (pgAdmin, DBeaver, DataGrip, VS Code) conectado al DWH
-(`localhost:5434`, base `datawarehouse`), o con `psql` dentro del contenedor (use el usuario definido en `DWH_DB_USER`):
+También se pueden ejecutar desde cualquier cliente SQL (pgAdmin, que se instala junto con PostgreSQL, DBeaver o
+VS Code) conectado a la base `datawarehouse`: puerto `5432` en la instalación local o `5434` con Docker. Con Docker
+también sirve `psql` dentro del contenedor (use el usuario definido en `DWH_DB_USER`):
 
 ```bash
 docker exec -i movigo_dwh_db psql -U dwh_admin -d datawarehouse < sql/analytical_queries/01_resumen_general.sql
@@ -506,8 +550,7 @@ Resultado: **34 de 34 pruebas superadas** (ver [documentation/05_pruebas_y_resul
 Secuencia completa desde cero, de unos 2 minutos:
 
 ```bash
-docker compose up -d --wait
-python scripts/init_databases.py
+python scripts/init_databases.py         #    (con Docker, antes: docker compose up -d --wait)
 python scripts/seed_data.py
 python -m etl.main                       # 1) carga completa
 python scripts/run_queries.py 01 08 09   # 2) resultados analíticos
@@ -527,7 +570,7 @@ python scripts/seed_data.py
 python -m etl.main
 ```
 
-Para apagar los contenedores (`-v` borra también los datos):
+Con Docker, para apagar los contenedores (`-v` borra también los datos):
 
 ```bash
 docker compose down        # conserva los datos
@@ -539,13 +582,15 @@ docker compose down -v     # elimina también los volúmenes
 | Problema | Solución |
 |---|---|
 | `Falta la variable de entorno ...` | No existe `.env`: ejecute `cp .env.example .env`. |
-| `connection refused` / `ServerSelectionTimeoutError` | Los contenedores no están activos: `docker compose up -d --wait` y `docker compose ps`. |
+| `connection refused` / `ServerSelectionTimeoutError` | El servidor no está activo. Instalación local: abra *Servicios* de Windows (`services.msc`) e inicie `postgresql-x64-16` o `MongoDB`. Docker: `docker compose up -d --wait`. |
+| `docker : El término 'docker' no se reconoce...` o el instalador de Docker pide *Virtual Machine Platform* | Use la **opción A** (PostgreSQL y MongoDB instalados en el equipo); no requiere Docker. |
+| `python : El término 'python' no se reconoce...` | Reinstale Python marcando *Add python.exe to PATH*, o use `py` en lugar de `python`. |
 | `port is already allocated` | Otro programa usa el puerto: cambie `VIAJES_DB_PORT`, `DWH_DB_PORT` o `DELIVERY_DB_PORT` en `.env`. |
-| `password authentication failed` | Cambió las contraseñas de `.env` después de crear los contenedores: `docker compose down -v` y vuelva a empezar. |
+| `password authentication failed` | Instalación local: la contraseña de `.env` no es la del usuario `postgres`. Docker: cambió las contraseñas de `.env` después de crear los contenedores (`docker compose down -v` y vuelva a empezar). |
 | `Las bases operativas ya tienen datos` | Use `python scripts/seed_data.py --reset`. |
 | Datos del DWH que ya no existen en el origen (tras `seed_data.py --reset`) | `python scripts/init_databases.py --reset --solo dwh` y vuelva a ejecutar el ETL. |
 | El panel muestra «Failed to fetch» o «No hay conexión con el servidor del panel» | Se abrió `index.html` directamente o con la vista previa del editor. Ejecute `python dashboard/server.py` desde la raíz del proyecto y abra http://127.0.0.1:8000. |
-| El panel muestra «No se pudo conectar al Data Warehouse» | Levante los contenedores (`docker compose up -d --wait`) y recargue la página. |
+| El panel muestra «No se pudo conectar al Data Warehouse» | Inicie PostgreSQL (servicio de Windows o `docker compose up -d --wait`) y recargue la página. |
 | `Address already in use` al iniciar el panel | Use otro puerto: `python dashboard/server.py --port 8080`. |
 
 ---

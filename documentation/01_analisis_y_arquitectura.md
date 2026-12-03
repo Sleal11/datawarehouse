@@ -28,7 +28,7 @@ solo es posible con un **Data Warehouse** que integre ambas fuentes.
 | BD de delivery | **MongoDB 7** | Base documental. Permite modelar el pedido con sus detalles embebidos y validar con `$jsonSchema`. |
 | Data Warehouse | **PostgreSQL 16** (servidor aparte) | Funciones analíticas (`ROLLUP`, `GROUPING SETS`, funciones de ventana), `ON CONFLICT` para UPSERT y vistas. No requiere licencias. |
 | ETL | **Python 3** + `psycopg2` + `pymongo` + `python-dotenv` | Script sencillo y legible, sin frameworks. Solo tres dependencias. |
-| Infraestructura | **Docker Compose** | Levanta los tres servidores con un comando, igual en Windows, macOS y Linux. |
+| Infraestructura | **Instalación local** o **Docker Compose** | Los servidores pueden instalarse directamente (opción más simple en Windows) o levantarse con un comando en contenedores. El código es el mismo: sólo cambia el archivo `.env`. |
 | Configuración | Archivo **`.env`** | Credenciales fuera del código (`.env.example` como plantilla; `.env` está en `.gitignore`). |
 
 **Alternativas descartadas, por simplicidad:**
@@ -76,7 +76,7 @@ sequenceDiagram
     participant E as ETL (etl/main.py)
     participant W as Data Warehouse
 
-    U->>S: docker compose up -d
+    Note over U,S: PostgreSQL y MongoDB en ejecución (instalados o con Docker)
     U->>S: init_databases.py
     S->>V: crea tablas, restricciones y triggers
     S->>M: crea colecciones, validadores e índices
