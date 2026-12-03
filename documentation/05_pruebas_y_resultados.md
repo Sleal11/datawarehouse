@@ -4,6 +4,9 @@ Todas las salidas de este documento son **reales**: se obtuvieron ejecutando los
 bases levantadas con `docker compose`. Los valores de la actividad simulada varían en cada ejecución, porque
 `generate_new_activity.py` es aleatorio a propósito.
 
+Las secciones 5.3 a 5.5 muestran las primeras ejecuciones del proyecto, en orden. Las secciones 5.6 y 5.7
+reflejan el **estado actual** del Data Warehouse (16 ejecuciones del ETL, 3 de diciembre de 2026).
+
 ## 5.1 Estrategia de pruebas
 
 | Nivel | Qué se prueba | Cómo |
@@ -150,32 +153,55 @@ sustituta y ahora son `COMPLETADO`. Las 4 líneas de detalle de esos pedidos act
 
 ## 5.6 Bitácora del ETL
 
-`SELECT ejecucion_id, modo, estado, filas_cargadas->'fact_viaje', mensaje FROM etl_control.etl_ejecucion;`
+`SELECT ejecucion_id, modo, estado, filas_cargadas->'fact_viaje', filas_cargadas->'fact_pedido', mensaje FROM etl_control.etl_ejecucion;`
 
-| ejecucion_id | modo | estado | fact_viaje | mensaje |
-|---:|---|---|---|---|
-| 1 | COMPLETO | EXITOSO | `{"insertadas": 5472, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 2.7 s |
-| 2 | INCREMENTAL | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
-| 3 | INCREMENTAL | EXITOSO | `{"insertadas": 15, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
-| 4 | INCREMENTAL | EXITOSO | `{"insertadas": 5, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.1 s |
-| 5 | INCREMENTAL | EXITOSO | `{"insertadas": 10, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.1 s |
-| 6 | COMPLETO | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 1.7 s |
-| 7 | COMPLETO | FALLIDO | | RuntimeError: falla simulada durante la carga de fact_detalle_pedido |
+| ejecucion_id | modo | estado | fact_viaje | fact_pedido | mensaje |
+|---:|---|---|---|---|---|
+| 1 | COMPLETO | EXITOSO | `{"insertadas": 5472, "actualizadas": 0}` | `{"insertadas": 4796, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 2.7 s |
+| 2 | INCREMENTAL | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 3 | INCREMENTAL | EXITOSO | `{"insertadas": 15, "actualizadas": 0}` | `{"insertadas": 12, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 4 | INCREMENTAL | EXITOSO | `{"insertadas": 5, "actualizadas": 2}` | `{"insertadas": 4, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 5 | INCREMENTAL | EXITOSO | `{"insertadas": 10, "actualizadas": 2}` | `{"insertadas": 8, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 6 | COMPLETO | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 1.7 s |
+| 7 | COMPLETO | FALLIDO |  |  | RuntimeError: falla simulada durante la carga de fact_detalle_pedido |
+| 8 | INCREMENTAL | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 9 | INCREMENTAL | EXITOSO | `{"insertadas": 15, "actualizadas": 2}` | `{"insertadas": 12, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.2 s |
+| 10 | INCREMENTAL | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
+| 11 | COMPLETO | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 2.5 s |
+| 12 | COMPLETO | FALLIDO |  |  | RuntimeError: falla simulada durante la carga de fact_detalle_pedido |
+| 13 | INCREMENTAL | EXITOSO | `{"insertadas": 10, "actualizadas": 2}` | `{"insertadas": 8, "actualizadas": 2}` | 0 rechazos, 0 advertencias, 0.2 s |
+| 14 | COMPLETO | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 1 rechazos, 2 advertencias, 2.3 s |
+| 15 | COMPLETO | FALLIDO |  |  | RuntimeError: falla simulada durante la carga de fact_detalle_pedido |
+| 16 | INCREMENTAL | EXITOSO | `{"insertadas": 0, "actualizadas": 0}` | `{"insertadas": 0, "actualizadas": 0}` | 0 rechazos, 0 advertencias, 0.1 s |
 
-Las ejecuciones 5 a 7 las lanzó `validate_etl.py --con-actividad`:
-- **5**: carga incremental.
-- **6**: prueba de idempotencia.
-- **7**: prueba de atomicidad (falla simulada a propósito).
+Origen de cada ejecución:
+
+| Ejecuciones | Origen |
+|---|---|
+| 1 | Carga inicial completa (sección 5.3) |
+| 2 | ETL repetido sin cambios: 0 insertadas, 0 actualizadas (sección 5.4) |
+| 3 y 4 | Rondas 1 y 2 de actividad simulada (sección 5.5) |
+| 5, 6 y 7 | `validate_etl.py --con-actividad`: carga incremental, idempotencia y atomicidad (falla simulada) |
+| 8 | ETL incremental sin actividad nueva: 0 cambios |
+| 9 y 10 | Panel web: «Simular actividad nueva» + «Ejecutar ETL incremental», y luego otra vez el ETL sin cambios (ver [07_panel_web.md](07_panel_web.md)) |
+| 11 y 12 | `validate_etl.py`: idempotencia y atomicidad (falla simulada) |
+| 13, 14 y 15 | `validate_etl.py --con-actividad` (salida de la sección 5.7) |
+| 16 | ETL incremental final sin actividad nueva: 0 cambios |
+
+Todas las ejecuciones completas de verificación (6, 11 y 14) insertan y actualizan 0 filas. Las tres ejecuciones
+FALLIDO (7, 12 y 15) son la prueba de atomicidad: la transacción se revirtió y el DWH no cambió.
 
 Marcas de agua (`etl_control.etl_marca_agua`): cada fuente usa su propia convención horaria. Viajes guarda la hora
 local y MongoDB guarda UTC; por eso las marcas difieren en 4 horas.
 
 | entidad | ultima_marca |
 |---|---|
-| viajes.viajes | 2026-12-03 00:51:09.676681 |
-| delivery.pedidos | 2026-12-03 04:51:09.755 |
+| viajes.viajes | 2026-12-03 09:14:58.819644 |
+| delivery.pedidos | 2026-12-03 13:14:59.081 |
 
 ## 5.7 Validación automática de punta a punta
+
+Salida de la última ejecución (ejecuciones 13 a 15 de la bitácora):
 
 ```
 $ python scripts/validate_etl.py --con-actividad
@@ -188,26 +214,26 @@ $ python scripts/validate_etl.py --con-actividad
 2. Carga incremental: actividad nueva en ambas apps + ETL incremental
   [PASA ] La ejecución fue incremental (usa marcas de agua)
   [PASA ] Solo se extrajeron los viajes nuevos o modificados  (12 extraídos)
-  [PASA ] Se incorporaron los viajes nuevos  (5492 -> 5502)
-  [PASA ] Se incorporaron los pedidos nuevos  (4812 -> 4820)
+  [PASA ] Se incorporaron los viajes nuevos  (5517 -> 5527)
+  [PASA ] Se incorporaron los pedidos nuevos  (4832 -> 4840)
 
 3. Reconciliación de la app de VIAJES (PostgreSQL -> fact_viaje)
-  [PASA ] Cantidad de viajes origen = DWH  (5502 vs 5502)
-  [PASA ] Suma de monto_total origen = DWH  (35664.73 vs 35664.73)
-  [PASA ] Suma de pagos aprobados origen = DWH (monto_pagado)  (35319.22 vs 35319.22)
-  [PASA ] Viajes completados origen = DWH (estado homologado)  (4737 vs 4737)
+  [PASA ] Cantidad de viajes origen = DWH  (5527 vs 5527)
+  [PASA ] Suma de monto_total origen = DWH  (35845.48 vs 35845.48)
+  [PASA ] Suma de pagos aprobados origen = DWH (monto_pagado)  (35499.97 vs 35499.97)
+  [PASA ] Viajes completados origen = DWH (estado homologado)  (4760 vs 4760)
 
 4. Reconciliación de la app de DELIVERY (MongoDB -> fact_pedido / fact_detalle_pedido)
-  [PASA ] Pedidos válidos origen = DWH  (4820 válidos de 4821 documentos vs 4820)
-  [PASA ] Suma de pagos aprobados origen = DWH  (99065.28 vs 99065.28)
-  [PASA ] Líneas de detalle (arreglo embebido) origen = DWH  (9811 vs 9811)
-  [PASA ] Unidades vendidas origen = DWH  (15829 vs 15829)
-  [PASA ] Pedidos entregados origen = DWH (estado homologado)  (4264 vs 4264)
+  [PASA ] Pedidos válidos origen = DWH  (4840 válidos de 4841 documentos vs 4840)
+  [PASA ] Suma de pagos aprobados origen = DWH  (99563.73 vs 99563.73)
+  [PASA ] Líneas de detalle (arreglo embebido) origen = DWH  (9855 vs 9855)
+  [PASA ] Unidades vendidas origen = DWH  (15892 vs 15892)
+  [PASA ] Pedidos entregados origen = DWH (estado homologado)  (4284 vs 4284)
 
 5. Integración de clientes (cédula normalizada; correo si no hay cédula)
-  [PASA ] Clientes únicos integrados = personas distintas en ambas apps  (314 cuentas -> 243 personas; DWH 243)
-  [PASA ] Clientes que usan ambos servicios  (esperados 68, DWH 68)
-  [PASA ] Cada cuenta de origen tiene trazabilidad en map_cliente_origen  (314 de 314)
+  [PASA ] Clientes únicos integrados = personas distintas en ambas apps  (318 cuentas -> 245 personas; DWH 245)
+  [PASA ] Clientes que usan ambos servicios  (esperados 70, DWH 70)
+  [PASA ] Cada cuenta de origen tiene trazabilidad en map_cliente_origen  (318 de 318)
 
 6. Homologación de fechas (MongoDB UTC -> hora local)
   [PASA ] fecha_key y hora_key de cada pedido corresponden a la hora local  (0 diferencias)
@@ -238,7 +264,35 @@ RESULTADO: 34 de 34 pruebas superadas
 
 Sin `--con-actividad` se ejecutan las mismas pruebas, excepto la sección de carga incremental (30 pruebas).
 
-## 5.8 Errores encontrados y corregidos durante el desarrollo
+Estado del DWH después de esta validación:
+
+| Medida | Valor |
+|---|---:|
+| Viajes (`fact_viaje`) | 5,527 |
+| Pedidos válidos (`fact_pedido`) | 4,840 de 4,841 documentos |
+| Líneas de pedido (`fact_detalle_pedido`) | 9,855 |
+| Cuentas de clientes en las dos apps | 318 |
+| Clientes únicos integrados | 245 (70 usan ambos servicios) |
+| Pagos aprobados de viajes | $35,499.97 |
+| Pagos aprobados de delivery | $99,563.73 |
+
+## 5.8 Pruebas del panel web
+
+El panel (`python dashboard/server.py`) se probó contra el DWH real con Chromium (Playwright):
+
+| Prueba | Resultado |
+|---|---|
+| Las cifras del panel coinciden con SQL directo | 2025 + Viajes: 2,440 viajes y $14,776.35 en ambos |
+| Las 5 secciones en tema claro y oscuro | Sin errores en la consola del navegador |
+| Tooltip, filtros (guardados en la URL), vista de tabla y cambio de tema | Funcionan |
+| Simular actividad → ETL incremental desde la interfaz | Ejecución #9: 57 filas insertadas y 11 actualizadas |
+| Repetir el ETL desde la interfaz | Ejecución #10: 0 insertadas y 0 actualizadas |
+| Vista móvil (390 px) | Sin desplazamiento horizontal |
+| Parámetro inválido (`anio=abc`) y ruta `/../.env` | `400` y `404` |
+
+Detalle en [07_panel_web.md](07_panel_web.md).
+
+## 5.9 Errores encontrados y corregidos durante el desarrollo
 
 | Problema detectado en las pruebas | Corrección |
 |---|---|
@@ -247,3 +301,5 @@ Sin `--con-actividad` se ejecutan las mismas pruebas, excepto la sección de car
 | El simulador podía "registrar en delivery" a un cliente que ya estaba integrado por correo, sin cambiar el conteo de clientes compartidos. | El simulador excluye también por correo. |
 | En la consulta 01, la fila "TOTAL EMPRESA" quedaba en medio de la tabla. | `ORDER BY GROUPING(servicio), servicio`. |
 | El formato numérico mostraba los años como `2,025`. | Las columnas de año, mes y claves se muestran sin separador de miles. |
+| El botón «Simular actividad» del panel fallaba con `No module named '_bootstrap'`. El panel mostró el error correctamente y no se modificó ningún dato. | El servidor agrega la carpeta `scripts/` al `sys.path` antes de importar el simulador. |
+| En el gráfico mensual del panel, el mes en curso (pocos días de datos) parecía una caída brusca de ventas. | El mes parcial se omite del gráfico y queda en la tabla con la marca «(parcial)» y una nota. |

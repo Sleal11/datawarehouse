@@ -431,21 +431,21 @@ docker exec -i movigo_dwh_db psql -U dwh_admin -d datawarehouse < sql/analytical
 | 16 | Trazabilidad de las ejecuciones del ETL |
 | 17 | Incidencias de calidad de datos |
 
-Algunos resultados reales (carga inicial):
+Algunos resultados reales (estado actual del DWH, después de las pruebas de carga incremental):
 
 | Servicio | Solicitudes | Completados | % cancelación | Ingresos cobrados (USD) | Ingreso plataforma (USD) |
 |---|---:|---:|---:|---:|---:|
-| Delivery | 4.796 | 4.242 | 11,55 | 98.562,52 | 27.151,58 |
-| Viajes | 5.472 | 4.712 | 13,89 | 35.137,35 | 6.930,96 |
-| **Total empresa** | **10.268** | **8.954** | **12,80** | **133.699,87** | **34.082,54** |
+| Delivery | 4.840 | 4.284 | 11,45 | 99.563,73 | 27.392,39 |
+| Viajes | 5.527 | 4.760 | 13,84 | 35.499,97 | 7.006,85 |
+| **Total empresa** | **10.367** | **9.044** | **12,72** | **135.063,70** | **34.399,24** |
 
 | Tipo de cliente | Clientes | Gasto promedio por cliente (USD) | % de los ingresos |
 |---|---:|---:|---:|
-| Ambos servicios | 65 | 840,27 | 40,87 |
-| Solo delivery | 80 | 728,62 | 43,61 |
-| Solo viajes | 95 | 218,36 | 15,52 |
+| Ambos servicios | 70 | 796,11 | 41,28 |
+| Solo delivery | 85 | 693,24 | 43,64 |
+| Solo viajes | 90 | 226,25 | 15,08 |
 
-Los clientes que usan **ambos servicios** son el 27 % de los clientes y generan el 41 % de los ingresos. Esa
+Los clientes que usan **ambos servicios** son el 29 % de los clientes y generan el 41 % de los ingresos. Esa
 conclusión solo es posible gracias a la integración de clientes en el DWH. Todos los resultados están en
 [documentation/06_resultados_consultas.md](documentation/06_resultados_consultas.md).
 
@@ -492,7 +492,8 @@ python scripts/validate_etl.py --con-actividad  # además: actividad nueva + car
 
 `validate_etl.py` verifica, entre otras cosas, que:
 - los conteos y las sumas de dinero del origen coincidan con los del DWH;
-- 308 cuentas se integren en 240 clientes únicos (65 de ambos servicios);
+- las cuentas de ambas apps se integren en clientes únicos (con los datos iniciales, 308 cuentas → 240 clientes,
+  65 de ambos servicios; en el estado actual, 318 cuentas → 245 clientes, 70 de ambos servicios);
 - la hora de cada pedido se haya convertido de UTC a hora local;
 - no existan duplicados;
 - repetir el ETL no cambie nada;
