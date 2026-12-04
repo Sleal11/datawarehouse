@@ -10,7 +10,15 @@ from etl.config import ConfigMongo, ConfigPostgres, config_delivery, config_dwh,
 
 def conectar_postgres(cfg: ConfigPostgres):
     """Abre una conexión psycopg2 (sin autocommit: el llamador controla la transacción)."""
-    conn = psycopg2.connect(**cfg.como_dict(), connect_timeout=10)
+    try:
+        conn = psycopg2.connect(**cfg.como_dict(), connect_timeout=10)
+    except UnicodeDecodeError:
+        # PostgreSQL en español para Windows envía los errores de conexión en WIN1252 y psycopg2
+        # no puede leerlos. Las causas habituales son la contraseña o el nombre de la base.
+        raise psycopg2.OperationalError(
+            f"PostgreSQL rechazó la conexión a la base '{cfg.dbname}' en {cfg.host}:{cfg.port} con el "
+            f"usuario '{cfg.user}'. Revise la contraseña y que la base exista "
+            "(python scripts/init_databases.py la crea).") from None
     conn.set_client_encoding("UTF8")
     return conn
 
