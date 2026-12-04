@@ -31,18 +31,19 @@ def asegurar_base_postgres(cfg: ConfigPostgres) -> None:
     """Crea la base de datos si no existe (PostgreSQL instalado localmente, sin Docker)
     y fija su zona horaria en la de Venezuela, igual que los contenedores de Docker.
     Con Docker la base ya existe y sólo se confirma la zona horaria."""
+    # Se consulta el catálogo desde la base de mantenimiento "postgres" en lugar de interpretar el
+    # mensaje de error: PostgreSQL en español para Windows lo envía en otra codificación (WIN1252).
+    admin = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
+    conn = conectar_postgres(admin)
+    conn.autocommit = True
     try:
-        conectar_postgres(cfg).close()
-    except psycopg2.OperationalError as exc:
-        if "does not exist" not in str(exc) and "no existe" not in str(exc):
-            raise
-        print(f"  La base '{cfg.dbname}' no existe; creándola...")
-        admin = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
-        conn = conectar_postgres(admin)
-        conn.autocommit = True
         with conn.cursor() as cur:
-            cur.execute(sql.SQL("CREATE DATABASE {} ENCODING 'UTF8' TEMPLATE template0")
-                        .format(sql.Identifier(cfg.dbname)))
+            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (cfg.dbname,))
+            if cur.fetchone() is None:
+                print(f"  La base '{cfg.dbname}' no existe; creándola...")
+                cur.execute(sql.SQL("CREATE DATABASE {} ENCODING 'UTF8' TEMPLATE template0")
+                            .format(sql.Identifier(cfg.dbname)))
+    finally:
         conn.close()
     # Las marcas de tiempo de la app de viajes las pone PostgreSQL (now()): se usan en hora de Venezuela
     conn = conectar_postgres(cfg)
