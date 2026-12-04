@@ -1,5 +1,4 @@
 -- Pregunta: ¿Cómo se comportan los clientes que usan ambos servicios frente a los que usan solo uno?
--- Análisis posible únicamente gracias a la integración de clientes entre las dos aplicaciones.
 WITH por_cliente AS (
     SELECT c.cliente_key, c.tipo_cliente,
            COUNT(a.id_origen)               AS servicios,

@@ -1,21 +1,9 @@
-"""Prepara todo el proyecto con un solo comando.
-
-    python scripts/preparar_proyecto.py
-
-Pasos (todos idempotentes; puede ejecutarse más de una vez):
-  1. Comprueba la conexión con PostgreSQL y MongoDB (datos del archivo .env).
-  2. Crea bases, tablas, colecciones, validadores e índices   (init_databases.py)
-  3. Genera los datos de prueba si las bases están vacías      (seed_data.py)
-  4. Ejecuta el ETL hacia el Data Warehouse                    (python -m etl.main)
-
-Funciona igual con PostgreSQL y MongoDB instalados en el equipo o con Docker.
-"""
 from __future__ import annotations
 
 import subprocess
 import sys
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 import psycopg2
 
 from etl.config import RAIZ_PROYECTO, ConfigPostgres, config_delivery, config_dwh, config_viajes
@@ -33,12 +21,10 @@ def ejecutar(*argumentos: str) -> None:
 
 
 def comprobar_postgres(nombre: str, cfg: ConfigPostgres) -> None:
-    # Se usa la base de mantenimiento "postgres": la del proyecto puede no existir todavía
     servidor = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
     try:
         conectar_postgres(servidor).close()
     except UnicodeDecodeError:
-        # PostgreSQL en español para Windows envía el error de autenticación en otra codificación
         raise SystemExit(
             f"\nPostgreSQL ({nombre}: {cfg.host}:{cfg.port}) rechazó la conexión del usuario {cfg.user}.\n"
             "  Lo más probable es que la contraseña del archivo .env no sea la del usuario postgres.")
@@ -56,7 +42,7 @@ def comprobar_mongo() -> None:
     cfg = config_delivery()
     try:
         cliente_mongo(cfg).close()
-    except Exception as exc:  # noqa: BLE001 - mensaje claro para el usuario
+    except Exception as exc:
         raise SystemExit(
             f"\nNo se pudo conectar a MongoDB ({cfg.host}:{cfg.port}).\n"
             f"  Detalle: {type(exc).__name__}\n"

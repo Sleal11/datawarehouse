@@ -1,5 +1,4 @@
 -- Pregunta: ¿Cuáles son los productos más vendidos en delivery? (Top 15 por ingresos)
--- Usa fact_detalle_pedido (granularidad: una línea de producto por pedido).
 SELECT p.nombre                     AS producto,
        p.categoria,
        p.comercio_nombre            AS comercio,

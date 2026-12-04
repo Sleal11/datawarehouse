@@ -1,5 +1,4 @@
 -- Pregunta: ¿De dónde proviene cada dato del DWH y qué hizo cada ejecución del ETL?
--- Trazabilidad: cada hecho guarda su sistema de origen, su ID de origen y la ejecución que lo cargó.
 SELECT e.ejecucion_id,
        e.modo,
        e.estado,

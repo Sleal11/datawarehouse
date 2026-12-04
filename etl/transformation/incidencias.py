@@ -1,10 +1,3 @@
-"""Registro de incidencias de calidad de datos detectadas durante el ETL.
-
-- RECHAZO:     el registro no se carga (p. ej. un importe negativo).
-- ADVERTENCIA: el registro se carga, pero con un valor corregido o con una
-               referencia al miembro "Desconocido" (-1) de una dimensión.
-Las incidencias se guardan en etl_control.etl_rechazo para su revisión.
-"""
 from __future__ import annotations
 
 import json
@@ -26,7 +19,7 @@ def _serializable(valor):
         return [_serializable(v) for v in valor]
     if isinstance(valor, (str, int, float, bool)) or valor is None:
         return valor
-    return str(valor)  # ObjectId u otros tipos
+    return str(valor)
 
 
 class Incidencias:

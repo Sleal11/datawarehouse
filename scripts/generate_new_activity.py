@@ -1,22 +1,3 @@
-"""Simula la operación diaria de ambas aplicaciones para demostrar la carga
-INCREMENTAL del ETL (nuevos registros + actualizaciones de registros existentes).
-
-    python scripts/generate_new_activity.py                 # 15 viajes y 12 pedidos nuevos
-    python scripts/generate_new_activity.py --viajes 30 --pedidos 20
-
-En cada ejecución:
-  App de viajes (PostgreSQL)
-    - Completa los viajes que estaban "en_curso" o "solicitado" (UPDATE + pago).
-    - Registra viajes nuevos con fecha de hoy (algunos quedan en curso).
-    - Cambia el teléfono de un cliente (cambio en una dimensión).
-  App de delivery (MongoDB)
-    - Entrega los pedidos que estaban "en_camino" (UPDATE de pedido, entrega y pago).
-    - Registra pedidos nuevos (algunos quedan en camino).
-    - Un cliente que solo usaba viajes se registra en delivery (misma cédula).
-    - Un cliente nuevo (solo delivery) se registra y hace un pedido.
-    - Cambia el precio de un producto.
-Después ejecute:  python -m etl.main
-"""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +5,7 @@ import random
 import sys
 from datetime import datetime, timedelta, timezone
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 import catalogos as cat
 from seed_data import (a_utc, sin_acentos, variante_documento, variante_nombre, variante_telefono,
                        variante_texto)
@@ -37,13 +18,9 @@ TIPO_CATEGORIA = {"moto": "Moto", "sedan": "Economico", "suv": "XL", "van": "XL"
 
 
 def hora_local_actual() -> datetime:
-    """Hora actual de Venezuela (UTC-4) sin zona horaria, como la guarda la app de viajes."""
     return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=4)
 
 
-# ---------------------------------------------------------------------------
-# APP DE VIAJES
-# ---------------------------------------------------------------------------
 def calcular_viaje(tarifa: dict, distancia: float, duracion: float) -> float:
     return round(max(float(tarifa["tarifa_minima"]), float(tarifa["tarifa_base"])
                      + float(tarifa["precio_km"]) * distancia + float(tarifa["precio_minuto"]) * duracion), 2)
@@ -59,7 +36,6 @@ def actividad_viajes(conn, n_viajes: int) -> dict:
     tarifas = {f[0]: dict(zip(("categoria", "tarifa_id", "tarifa_base", "precio_km", "precio_minuto",
                                 "tarifa_minima"), f)) for f in cur.fetchall()}
 
-    # 1. Completar viajes pendientes de ejecuciones anteriores (UPDATE)
     cur.execute("SELECT v.viaje_id, v.fecha_inicio, v.fecha_solicitud, t.categoria FROM viajes v "
                 "JOIN tarifas t ON t.tarifa_id = v.tarifa_id WHERE v.estado IN ('en_curso', 'solicitado')")
     for viaje_id, fecha_inicio, fecha_solicitud, categoria in cur.fetchall():
@@ -77,7 +53,6 @@ def actividad_viajes(conn, n_viajes: int) -> dict:
                     (viaje_id, monto, f"REF{rng.randint(10**9, 10**10 - 1)}", ahora))
         resumen["viajes_completados"] += 1
 
-    # 2. Viajes nuevos (INSERT)
     cur.execute("SELECT cliente_id, ubicacion_id FROM clientes WHERE activo")
     clientes = cur.fetchall()
     cur.execute("SELECT ubicacion_id, ciudad FROM ubicaciones")
@@ -121,7 +96,6 @@ def actividad_viajes(conn, n_viajes: int) -> dict:
                          valores["fin"] + timedelta(minutes=1)))
         resumen["viajes_nuevos"] += 1
 
-    # 3. Un cliente cambia su teléfono (UPDATE en dimensión)
     cliente_id = rng.choice(clientes)[0]
     cur.execute("UPDATE clientes SET telefono = %s WHERE cliente_id = %s",
                 (f"{rng.choice(cat.PREFIJOS_TELEFONO)}-{rng.randint(0, 9_999_999):07d}", cliente_id))
@@ -131,9 +105,6 @@ def actividad_viajes(conn, n_viajes: int) -> dict:
     return resumen
 
 
-# ---------------------------------------------------------------------------
-# APP DE DELIVERY
-# ---------------------------------------------------------------------------
 def nuevo_pedido(db, cuenta: dict, momento_local: datetime, estado: str, codigo: str) -> None:
     direccion = cuenta["direcciones"][0]
     ciudad_txt = sin_acentos(direccion["ciudad"]).strip().lower()
@@ -198,7 +169,6 @@ def actividad_delivery(db, conn_viajes, n_pedidos: int) -> dict:
     ahora = datetime.now(timezone.utc)
     resumen = {"pedidos_entregados": 0, "pedidos_nuevos": 0, "clientes_nuevos": 0, "productos_actualizados": 0}
 
-    # 1. Entregar pedidos que estaban en camino (UPDATE en 3 colecciones)
     for pedido in db.pedidos.find({"estado": {"$in": ["pendiente", "preparando", "en_camino"]}}):
         db.pedidos.update_one({"_id": pedido["_id"]}, {"$set": {"estado": "entregado", "actualizado_en": ahora}})
         db.entregas.update_one({"pedido_id": pedido["_id"]},
@@ -206,7 +176,6 @@ def actividad_delivery(db, conn_viajes, n_pedidos: int) -> dict:
                                          "calificacion_repartidor": 5, "actualizado_en": ahora}})
         resumen["pedidos_entregados"] += 1
 
-    # 2. Un cliente que solo usaba VIAJES se registra en DELIVERY con la misma cédula
     cuentas_delivery = list(db.clientes.find({}, {"documento_identidad": 1, "correo": 1}))
     cedulas_delivery = {normalizar_cedula(c.get("documento_identidad")) for c in cuentas_delivery}
     correos_delivery = {normalizar_email(c.get("correo")) for c in cuentas_delivery}
@@ -220,7 +189,6 @@ def actividad_delivery(db, conn_viajes, n_pedidos: int) -> dict:
         nombre, apellido, cedula, email, ciudad, zona = rng.choice(solo_viajes)
         nuevas_cuentas.append(crear_cuenta(db, nombre, apellido, int(cedula.split("-")[1]), email.upper(),
                                            ciudad, zona))
-    # 3. Un cliente completamente nuevo (solo delivery)
     nombre, apellido = rng.choice(cat.NOMBRES_F + cat.NOMBRES_M), rng.choice(cat.APELLIDOS)
     ciudad = rng.choice(list(cat.CIUDADES))
     zona = rng.choice(cat.CIUDADES[ciudad]["zonas"])[0]
@@ -229,7 +197,6 @@ def actividad_delivery(db, conn_viajes, n_pedidos: int) -> dict:
                                        f"{rng.randint(100, 999)}@gmail.com", ciudad, zona))
     resumen["clientes_nuevos"] = len(nuevas_cuentas)
 
-    # 4. Pedidos nuevos (los dos primeros quedan "en_camino")
     cuentas = list(db.clientes.aggregate([{"$sample": {"size": n_pedidos}}]))
     consecutivo = db.pedidos.count_documents({})
     for i, cuenta in enumerate(nuevas_cuentas + cuentas[: max(0, n_pedidos - len(nuevas_cuentas))]):
@@ -239,7 +206,6 @@ def actividad_delivery(db, conn_viajes, n_pedidos: int) -> dict:
         nuevo_pedido(db, cuenta, momento, estado, f"PED-{consecutivo:06d}")
         resumen["pedidos_nuevos"] += 1
 
-    # 5. Cambio de precio de un producto (UPDATE en dimensión)
     producto = rng.choice(list(db.productos.find()))
     db.productos.update_one({"_id": producto["_id"]},
                             {"$set": {"precio": round(producto["precio"] * 1.05, 2), "actualizado_en": ahora}})

@@ -1,5 +1,4 @@
 -- Pregunta: ¿Cuáles son los clientes que más utilizan los servicios? (Top 15)
--- Gracias a dim_cliente integrada, un mismo cliente suma su actividad en ambas apps.
 SELECT c.nombre_completo,
        c.cedula,
        c.tipo_cliente,

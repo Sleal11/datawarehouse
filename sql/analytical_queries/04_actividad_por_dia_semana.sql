@@ -1,5 +1,4 @@
 -- Pregunta: ¿Qué días de la semana tienen mayor actividad?
--- Se calcula el promedio diario para no favorecer a los días que aparecen más veces en el período.
 WITH por_dia AS (
     SELECT f.fecha, f.dia_semana, f.nombre_dia,
            COUNT(*) FILTER (WHERE a.servicio = 'Viajes')   AS viajes,

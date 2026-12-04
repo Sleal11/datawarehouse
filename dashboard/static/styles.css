@@ -1,7 +1,3 @@
-/* Panel MoviGo — estilos
- * Tokens de color: paleta de referencia validada (validate_palette.js) en modo claro y oscuro.
- * Viajes = ranura categórica 1 (azul), Delivery = ranura 2 (naranja), Ambos = ranura 3 (aqua).
- */
 :root {
   color-scheme: light;
   --page: #f6f6f4;
@@ -100,7 +96,6 @@ button, select, input { font: inherit; color: inherit; }
 
 [hidden] { display: none !important; }
 
-/* ------------------------------------------------------------------ barra superior */
 .topbar {
   position: sticky;
   top: 0;
@@ -170,7 +165,6 @@ button, select, input { font: inherit; color: inherit; }
   height: 2px; border-radius: 2px; background: var(--ink);
 }
 
-/* ------------------------------------------------------------------ filtros */
 .page { padding-top: 20px; padding-bottom: 40px; }
 
 .filters {
@@ -224,7 +218,6 @@ select:hover { border-color: var(--axis); }
   background: var(--surface);
 }
 
-/* ------------------------------------------------------------------ tarjetas */
 .panel { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.15s ease; }
 .panel.is-loading { opacity: 0.55; pointer-events: none; }
 
@@ -253,7 +246,6 @@ select:hover { border-color: var(--axis); }
 .toggle:hover { color: var(--ink); background: var(--hover); }
 .toggle[aria-pressed="true"] { background: var(--control); color: var(--on-control); border-color: var(--control); }
 
-/* ------------------------------------------------------------------ figura principal y KPI */
 .overview { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
 
 .hero-card { display: flex; flex-direction: column; }
@@ -273,7 +265,6 @@ select:hover { border-color: var(--axis); }
 .tile-value { font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-note { color: var(--ink-3); font-size: 12px; }
 
-/* ------------------------------------------------------------------ barra segmentada */
 .segbar { display: flex; gap: 2px; height: 28px; }
 .segbar-part {
   min-width: 4px; border-radius: 4px; display: flex; align-items: center;
@@ -281,7 +272,6 @@ select:hover { border-color: var(--axis); }
 }
 .segbar-part.is-narrow span { display: none; }
 
-/* ------------------------------------------------------------------ leyenda */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
 .legend:empty { display: none; }
 #r-reparto-leyenda { margin-top: 10px; }
@@ -290,7 +280,6 @@ select:hover { border-color: var(--axis); }
 .legend-key--line { width: 14px; height: 2px; border-radius: 1px; }
 .legend-value { color: var(--ink); font-weight: 500; margin-left: 2px; }
 
-/* ------------------------------------------------------------------ gráficos SVG */
 .chart { position: relative; width: 100%; min-height: 40px; }
 .chart-svg { display: block; overflow: visible; }
 .chart-svg .grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
@@ -321,7 +310,6 @@ select:hover { border-color: var(--axis); }
 .tooltip-key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
 .tooltip-label { color: var(--ink-2); }
 
-/* ------------------------------------------------------------------ tablas */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th {
@@ -349,7 +337,6 @@ tbody tr:hover td { background: var(--hover); }
 .status--critical svg { color: var(--critical); }
 .status--warning svg { color: var(--warning); }
 
-/* ------------------------------------------------------------------ acciones ETL */
 .actions-card { display: flex; flex-direction: column; gap: 14px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .button {
@@ -374,7 +361,6 @@ tbody tr:hover td { background: var(--hover); }
 
 .footer { margin-top: 28px; color: var(--ink-3); font-size: 12px; text-align: center; }
 
-/* ------------------------------------------------------------------ responsive */
 @media (max-width: 1080px) {
   .overview { grid-template-columns: 1fr; }
 }

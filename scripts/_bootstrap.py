@@ -1,5 +1,3 @@
-"""Permite ejecutar los scripts como `python scripts/<script>.py` desde la raíz
-del proyecto: agrega la raíz al sys.path para poder importar el paquete `etl`."""
 import sys
 from pathlib import Path
 

@@ -1,4 +1,3 @@
-"""Transformación de los datos de la app de VIAJES al modelo dimensional."""
 from __future__ import annotations
 
 from decimal import Decimal
@@ -51,8 +50,6 @@ def dim_tarifas(filas: list[dict]) -> list[dict]:
 
 
 def hechos_viajes(filas: list[dict], catalogo: CatalogoUbicaciones, inc: Incidencias) -> list[dict]:
-    """Una fila de hecho por viaje. Las referencias a dimensiones quedan como
-    claves naturales; la fase de carga las sustituye por claves sustitutas."""
     hechos = []
     for f in filas:
         if f["fecha_solicitud"] is None:

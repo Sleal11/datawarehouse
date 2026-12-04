@@ -1,4 +1,3 @@
-"""Configuración centralizada leída desde variables de entorno (.env)."""
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,10 +77,8 @@ def config_delivery() -> ConfigMongo:
     )
 
 
-# Desfase de la hora local respecto a UTC (Venezuela: UTC-4, sin horario de verano)
 UTC_OFFSET_HORAS = int(os.getenv("ETL_UTC_OFFSET_HORAS", "-4"))
 LOG_LEVEL = os.getenv("ETL_LOG_LEVEL", "INFO").upper()
 
-# Identificadores de sistema de origen (trazabilidad en el DWH)
 SISTEMA_VIAJES = "SQL_VIAJES"
 SISTEMA_DELIVERY = "MONGO_DELIVERY"

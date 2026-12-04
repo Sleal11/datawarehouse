@@ -1,23 +1,3 @@
-"""Servidor del panel web de MoviGo.
-
-Usa sólo la biblioteca estándar (http.server) y los mismos módulos de conexión
-del ETL, así que no agrega dependencias al proyecto.
-
-    python dashboard/server.py            # http://127.0.0.1:8000
-    python dashboard/server.py --port 8080
-
-Endpoints de lectura (JSON, todos sobre el Data Warehouse):
-    GET  /api/filtros
-    GET  /api/resumen?anio=&servicio=&ciudad=
-    GET  /api/clientes?anio=&servicio=&ciudad=
-    GET  /api/delivery?anio=&ciudad=
-    GET  /api/viajes?anio=&ciudad=
-    GET  /api/etl
-
-Acciones (para demostrar la carga incremental en vivo):
-    POST /api/acciones/simular       genera actividad nueva en las bases operativas
-    POST /api/acciones/etl           ejecuta el ETL ({"completo": true} para recarga completa)
-"""
 from __future__ import annotations
 
 import argparse
@@ -36,21 +16,20 @@ RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
-from dashboard import consultas  # noqa: E402
-from dashboard.consultas import Filtros  # noqa: E402
-from etl.db import conectar_delivery, conectar_dwh, conectar_viajes  # noqa: E402
+from dashboard import consultas
+from dashboard.consultas import Filtros
+from etl.db import conectar_delivery, conectar_dwh, conectar_viajes
 
 ESTATICOS = Path(__file__).resolve().parent / "static"
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon"}
 
 log = logging.getLogger("dashboard")
-# Una sola acción de escritura a la vez (simulación o ETL)
 CANDADO_ACCIONES = threading.Lock()
 
 
 class ErrorPeticion(Exception):
-    """Parámetro inválido en la URL: se responde 400."""
+    pass
 
 
 def leer_filtros(query: dict, con_servicio: bool = True) -> Filtros:
@@ -73,7 +52,6 @@ def leer_filtros(query: dict, con_servicio: bool = True) -> Filtros:
 
 
 def _cargar_simulador():
-    """Importa scripts/generate_new_activity.py (no es un paquete: usa _bootstrap y catalogos)."""
     carpeta = RAIZ / "scripts"
     if str(carpeta) not in sys.path:
         sys.path.append(str(carpeta))
@@ -104,7 +82,6 @@ def ejecutar_etl(completo: bool) -> dict:
 class Manejador(BaseHTTPRequestHandler):
     server_version = "MoviGoPanel/1.0"
 
-    # ------------------------------------------------------------- respuestas
     def _json(self, datos, estado: HTTPStatus = HTTPStatus.OK) -> None:
         cuerpo = json.dumps(datos, ensure_ascii=False, default=str).encode("utf-8")
         self.send_response(estado)
@@ -134,8 +111,7 @@ class Manejador(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    # ---------------------------------------------------------------- lectura
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         url = urlparse(self.path)
         if not url.path.startswith("/api/"):
             self._estatico(url.path)
@@ -155,7 +131,7 @@ class Manejador(BaseHTTPRequestHandler):
             return
         try:
             conn = conectar_dwh()
-        except Exception as exc:  # base de datos apagada o credenciales erróneas
+        except Exception as exc:
             log.error("Sin conexión al DWH: %s", exc)
             self._error(HTTPStatus.SERVICE_UNAVAILABLE,
                         "No se pudo conectar al Data Warehouse. ¿Están levantados los contenedores?")
@@ -171,13 +147,11 @@ class Manejador(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    # --------------------------------------------------------------- acciones
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         url = urlparse(self.path)
         if url.path not in ("/api/acciones/simular", "/api/acciones/etl"):
             self._error(HTTPStatus.NOT_FOUND, "endpoint desconocido")
             return
-        # El panel y la API comparten origen; se rechazan envíos desde otros sitios
         origen = self.headers.get("Origin")
         if origen and urlparse(origen).netloc != self.headers.get("Host"):
             self._error(HTTPStatus.FORBIDDEN, "origen no permitido")
@@ -213,8 +187,6 @@ def main() -> int:
     parser.add_argument("--host", default=os.getenv("DASHBOARD_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("DASHBOARD_PORT", "8000")))
     args = parser.parse_args()
-    # Logger propio (sin tocar el raíz): así el ETL lanzado desde el panel
-    # configura su bitácora en logs/etl_AAAAMMDD.log igual que desde la consola.
     manejador = logging.StreamHandler(sys.stdout)
     manejador.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(message)s", "%H:%M:%S"))
     log.addHandler(manejador)

@@ -1,12 +1,3 @@
-"""Transformación de los datos de la app de DELIVERY (MongoDB) al modelo dimensional.
-
-Homologaciones principales respecto a la app de viajes:
-  - Fechas UTC  -> hora local de Venezuela.
-  - Códigos de pago y estados en inglés -> catálogo común.
-  - Ciudad/sector en texto libre -> ubicación oficial (ciudad, zona).
-  - Arreglo embebido "detalles" -> filas de fact_detalle_pedido.
-  - Pagos y entregas (colecciones separadas) -> medidas del pedido.
-"""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -74,7 +65,6 @@ def dim_repartidores(docs: list[dict]) -> list[dict]:
 
 def hechos_pedidos(pedidos: list[dict], pagos: list[dict], entregas: list[dict], comercios: list[dict],
                    catalogo: CatalogoUbicaciones, inc: Incidencias) -> tuple[list[dict], list[dict]]:
-    """Devuelve (hechos de pedido, hechos de detalle de pedido)."""
     pagos_por_pedido = defaultdict(list)
     for p in pagos:
         pagos_por_pedido[p["pedido_id"]].append(p)
@@ -104,7 +94,6 @@ def hechos_pedidos(pedidos: list[dict], pagos: list[dict], entregas: list[dict],
             inc.rechazo(SISTEMA_DELIVERY, "pedidos", pid, f"Importe negativo (total={total})", p)
             continue
 
-        # Detalles: el subtotal se recalcula desde las líneas (fuente más confiable)
         lineas_ok = []
         for i, linea in enumerate(lineas, start=1):
             cantidad = int(linea.get("cantidad") or 0)
@@ -119,14 +108,12 @@ def hechos_pedidos(pedidos: list[dict], pagos: list[dict], entregas: list[dict],
             inc.advertencia(SISTEMA_DELIVERY, "pedidos", pid,
                             f"subtotal {subtotal_origen} no coincide con las líneas ({subtotal}); se usa el de las líneas")
 
-        # Pagos: monto aprobado y método efectivamente usado
         pagos_p = sorted(pagos_por_pedido.get(pid, []), key=lambda x: x["fecha"])
         monto_pagado = sum((a_decimal(x["monto"], CERO) for x in pagos_p
                             if ESTADO_PAGO.get(x["estado"]) == "APROBADO"), CERO)
         validos = [x for x in pagos_p if ESTADO_PAGO.get(x["estado"]) != "RECHAZADO"]
         metodo = METODO_PAGO.get(validos[-1]["metodo"], "SIN_PAGO") if validos else "SIN_PAGO"
 
-        # Entrega
         entrega = entrega_por_pedido.get(pid) or {}
         fecha_entrega = utc_a_local(entrega.get("fecha_entrega"))
 

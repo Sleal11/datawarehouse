@@ -1,12 +1,3 @@
-"""Extracción desde la base operativa de DELIVERY (MongoDB).
-
-- Las fechas de MongoDB llegan en UTC (datetime sin zona); la conversión a hora
-  local se hace en la fase de transformación.
-- Un pedido se vuelve a extraer si cambió el propio documento o si cambió
-  alguno de sus pagos o su entrega (colecciones separadas).
-- Los comercios se extraen siempre completos (catálogo pequeño que además se
-  necesita para calcular la comisión y la zona de origen de cada pedido).
-"""
 from __future__ import annotations
 
 import logging
@@ -24,7 +15,6 @@ def extraer_coleccion(db, nombre: str, desde: datetime | None = None) -> list[di
 
 
 def extraer_pedidos(db, marcas: dict) -> tuple[list[dict], list[dict], list[dict], dict]:
-    """Devuelve (pedidos, pagos, entregas, marcas_vistas) de los pedidos afectados."""
     desde_ped, desde_pag, desde_ent = (marcas.get("delivery.pedidos"), marcas.get("delivery.pagos"),
                                        marcas.get("delivery.entregas"))
     completo = desde_ped is None and desde_pag is None and desde_ent is None
@@ -34,7 +24,6 @@ def extraer_pedidos(db, marcas: dict) -> tuple[list[dict], list[dict], list[dict
         pagos = list(db.pagos.find())
         entregas = list(db.entregas.find())
     else:
-        # Pedidos cuyo documento, pago o entrega cambió desde la última carga
         ids = {p["_id"] for p in db.pedidos.find(_filtro(desde_ped), {"_id": 1})}
         ids |= {p["pedido_id"] for p in db.pagos.find(_filtro(desde_pag), {"pedido_id": 1})}
         ids |= {e["pedido_id"] for e in db.entregas.find(_filtro(desde_ent), {"pedido_id": 1})}
@@ -53,7 +42,6 @@ def extraer_pedidos(db, marcas: dict) -> tuple[list[dict], list[dict], list[dict
 
 
 def extraer_todo(db, marcas: dict) -> dict:
-    """Ejecuta todas las extracciones de la app de delivery."""
     pedidos, pagos, entregas, marcas_pedidos = extraer_pedidos(db, marcas)
     datos = {
         "comercios": extraer_coleccion(db, "comercios"),

@@ -1,18 +1,10 @@
-"""Ejecuta las consultas analíticas de sql/analytical_queries contra el Data Warehouse
-y muestra los resultados como tablas.
-
-    python scripts/run_queries.py                 # todas las consultas
-    python scripts/run_queries.py 01 07 08        # solo algunas (por número o parte del nombre)
-    python scripts/run_queries.py --markdown      # salida en tablas Markdown
-    python scripts/run_queries.py --listar        # lista las consultas disponibles
-"""
 from __future__ import annotations
 
 import argparse
 import sys
 from decimal import Decimal
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 
 from etl.config import RAIZ_PROYECTO
 from etl.db import conectar_dwh
@@ -88,7 +80,7 @@ def main() -> int:
                 cur.execute(sql)
                 columnas = [d.name for d in cur.description]
                 filas = cur.fetchall()
-            conn.rollback()  # solo lectura
+            conn.rollback()
             if args.markdown:
                 print(f"### {archivo.stem}\n\n**{pregunta(sql)}**\n")
                 print(tabla_markdown(columnas, filas))

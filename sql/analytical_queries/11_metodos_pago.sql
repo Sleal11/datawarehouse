@@ -1,6 +1,4 @@
 -- Pregunta: ¿Qué métodos de pago prefieren los clientes en cada servicio?
--- Los códigos distintos de cada app (EFECTIVO / cash, PAGO_MOVIL / mobile_payment...)
--- se homologaron en dim_metodo_pago.
 SELECT a.servicio,
        m.descripcion                                                         AS metodo_pago,
        m.tipo,

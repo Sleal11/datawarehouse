@@ -1,5 +1,3 @@
-"""Carga de las tablas de hechos: sustitución de claves naturales por claves
-sustitutas y UPSERT idempotente."""
 from __future__ import annotations
 
 from psycopg2.extras import execute_values
@@ -13,10 +11,6 @@ DESCONOCIDO = -1
 
 
 class ResolvedorClaves:
-    """Busca la clave sustituta de una referencia natural. Si la referencia no
-    existe en la dimensión, devuelve -1 (miembro 'Desconocido') y registra una
-    advertencia, para no perder el hecho (integridad referencial garantizada)."""
-
     def __init__(self, inc: Incidencias):
         self.inc = inc
 
@@ -25,7 +19,7 @@ class ResolvedorClaves:
             return DESCONOCIDO
         clave = mapa.get(ref)
         if clave is None:
-            if dimension == "Cliente":  # ref = (sistema, id_origen)
+            if dimension == "Cliente":
                 texto = ref[1]
             else:
                 texto = " / ".join(ref) if isinstance(ref, tuple) else ref
@@ -36,7 +30,6 @@ class ResolvedorClaves:
 
 
 def asegurar_fechas(cur, hechos: list[dict]) -> None:
-    """Amplía dim_fecha si llegan hechos fuera del rango ya cargado."""
     fechas = [h["_fecha"] for h in hechos]
     if fechas:
         cur.execute(f"SELECT {T}poblar_dim_fecha(%s, %s)", (min(fechas), max(fechas)))
@@ -101,7 +94,6 @@ def cargar_detalles(cur, detalles: list[dict], mapas: dict, ejecucion_id: int, i
     for d in detalles:
         pid = d["pedido_id_origen"]
         id_linea = f"{pid}#{d['linea']}"
-        # La advertencia por cliente/ubicación ya se registró en el hecho del pedido
         filas.append({
             "sistema_origen": SISTEMA_DELIVERY,
             "pedido_id_origen": pid,
@@ -121,7 +113,6 @@ def cargar_detalles(cur, detalles: list[dict], mapas: dict, ejecucion_id: int, i
         lineas_por_pedido.setdefault(pid, []).append(d["linea"])
     resumen = upsert(cur, f"{T}fact_detalle_pedido", ("sistema_origen", "pedido_id_origen", "linea"), filas,
                      sin_comparar=("etl_ejecucion_id",))
-    # Si un pedido perdió líneas en el origen, se eliminan las que ya no existen
     eliminadas = 0
     if lineas_por_pedido:
         resultado = execute_values(cur, f"""

@@ -1,12 +1,7 @@
-"""Reglas de homologación: llevan los códigos y estructuras distintas de cada
-aplicación a un vocabulario común del Data Warehouse."""
 from __future__ import annotations
 
 from etl.transformation.limpieza import clave_texto, espacios, nombre_propio
 
-# ---------------------------------------------------------------------------
-# Estados del servicio (viaje / pedido) -> estado homologado
-# ---------------------------------------------------------------------------
 ESTADO_VIAJE = {
     "completado": "COMPLETADO",
     "cancelado_cliente": "CANCELADO",
@@ -23,17 +18,12 @@ ESTADO_PEDIDO = {
     "en_camino": "EN_PROCESO",
 }
 
-# ---------------------------------------------------------------------------
-# Métodos de pago: viajes usa códigos en español, delivery en inglés
-# ---------------------------------------------------------------------------
 METODO_PAGO = {
-    # App de viajes (PostgreSQL)
     "EFECTIVO": "EFECTIVO",
     "TARJETA_CREDITO": "TARJETA_CREDITO",
     "TARJETA_DEBITO": "TARJETA_DEBITO",
     "PAGO_MOVIL": "PAGO_MOVIL",
     "BILLETERA": "BILLETERA",
-    # App de delivery (MongoDB)
     "cash": "EFECTIVO",
     "credit_card": "TARJETA_CREDITO",
     "debit_card": "TARJETA_DEBITO",
@@ -41,7 +31,6 @@ METODO_PAGO = {
     "wallet": "BILLETERA",
 }
 
-# Estados de pago homologados
 ESTADO_PAGO = {
     "aprobado": "APROBADO", "approved": "APROBADO",
     "rechazado": "RECHAZADO", "declined": "RECHAZADO",
@@ -49,10 +38,6 @@ ESTADO_PAGO = {
     "pendiente": "PENDIENTE", "pending": "PENDIENTE",
 }
 
-# ---------------------------------------------------------------------------
-# Geografía
-# ---------------------------------------------------------------------------
-# Alias de ciudad (texto libre escrito por usuarios de delivery) -> nombre oficial
 ALIAS_CIUDAD = {
     "maracaibo": "Maracaibo", "mcbo": "Maracaibo",
     "san francisco": "San Francisco", "sn francisco": "San Francisco", "sf": "San Francisco",
@@ -68,13 +53,6 @@ def homologar_ciudad(texto) -> str | None:
 
 
 class CatalogoUbicaciones:
-    """Resuelve (ciudad, zona) escritos de cualquier forma a su nombre oficial.
-
-    Se alimenta con las zonas "maestras" (tabla ubicaciones de la app de viajes y
-    las que ya existen en dim_ubicacion). Una zona que no existe en el catálogo se
-    acepta con formato de nombre propio y se registra como nueva ubicación.
-    """
-
     def __init__(self):
         self._zonas: dict[tuple[str, str], dict] = {}
 
@@ -90,7 +68,6 @@ class CatalogoUbicaciones:
             }
 
     def resolver(self, ciudad, zona, fuente: str) -> tuple[str, str] | None:
-        """Devuelve (ciudad, zona) oficiales; registra la zona si es nueva."""
         ciudad_ok = homologar_ciudad(ciudad)
         if ciudad_ok is None or espacios(zona) is None:
             return None

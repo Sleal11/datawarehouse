@@ -1,24 +1,3 @@
-"""Genera datos de prueba realistas y coherentes para las dos bases operativas.
-
-    python scripts/seed_data.py            # carga datos (falla si ya existen)
-    python scripts/seed_data.py --reset    # vacía las bases operativas y vuelve a cargar
-    python scripts/seed_data.py --semilla 7
-
-Características de los datos generados:
-- Período: 2025-01-01 a 2026-11-30 (23 meses) con crecimiento, estacionalidad
-  (diciembre alto, enero bajo), efecto fin de semana y horas pico.
-- Ciudades: Maracaibo, San Francisco y Caracas.
-- 65 clientes usan AMBAS aplicaciones (misma cédula): permiten demostrar la
-  integración de clientes en el Data Warehouse.
-- La app de delivery recibe datos "sucios" (mayúsculas, espacios, cédulas y
-  teléfonos con distintos formatos, ciudades abreviadas, fechas en UTC) para que
-  el ETL tenga que limpiar y homologar.
-- 3 clientes tienen una cuenta duplicada en delivery y 7 no registraron cédula
-  (2 de ellos también usan viajes y se integran por correo electrónico).
-- 3 pedidos con anomalías controladas (total negativo, cliente inexistente,
-  producto inexistente) para demostrar el manejo de rechazos y advertencias.
-La generación es determinista (semilla fija): siempre produce los mismos datos.
-"""
 from __future__ import annotations
 
 import argparse
@@ -28,7 +7,7 @@ import sys
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 import catalogos as cat
 from bson import ObjectId
 from psycopg2.extras import execute_values
@@ -37,7 +16,7 @@ from etl.db import conectar_delivery, conectar_viajes
 
 FECHA_INICIO = date(2025, 1, 1)
 FECHA_FIN = date(2026, 11, 30)
-DESFASE_UTC = timedelta(hours=4)  # hora local Venezuela = UTC-4
+DESFASE_UTC = timedelta(hours=4)
 
 N_CLIENTES_VIAJES = 160
 N_CLIENTES_SOLO_DELIVERY = 80
@@ -53,15 +32,11 @@ CATEGORIA_TIPOS = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Utilidades
-# ---------------------------------------------------------------------------
 def sin_acentos(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
 
 
 def a_utc(dt_local: datetime) -> datetime:
-    """Convierte una hora local de Venezuela a UTC (como la guarda la app de delivery)."""
     return (dt_local + DESFASE_UTC).replace(tzinfo=timezone.utc)
 
 
@@ -76,7 +51,6 @@ class Generador:
     def __init__(self, semilla: int):
         self.rng = random.Random(semilla)
 
-    # -- utilidades aleatorias ------------------------------------------------
     def poisson(self, lam: float) -> int:
         limite, k, p = math.exp(-lam), 0, 1.0
         while True:
@@ -93,7 +67,6 @@ class Generador:
         return datetime(dia.year, dia.month, dia.day, hora, self.rng.randint(0, 59), self.rng.randint(0, 59))
 
     def oid(self, dt_local: datetime) -> ObjectId:
-        """ObjectId determinista cuyo timestamp coincide con la fecha de creación."""
         segundos = int(a_utc(dt_local).timestamp())
         return ObjectId(segundos.to_bytes(4, "big") + self.rng.randbytes(8))
 
@@ -108,7 +81,6 @@ class Generador:
         t = (dia - FECHA_INICIO).days / (FECHA_FIN - FECHA_INICIO).days
         return (1 + crecimiento * t) * factores_dia[dia.weekday()] * cat.FACTOR_MES[dia.month]
 
-    # -- personas -----------------------------------------------------------
     def generar_personas(self, cantidad: int) -> list[dict]:
         personas, cedulas, correos = [], set(), set()
         while len(personas) < cantidad:
@@ -137,7 +109,6 @@ class Generador:
                 "fecha_nacimiento": self.fecha_entre(date(1962, 1, 1), date(2006, 12, 31)),
                 "ciudad": ciudad,
                 "zona": self.zona_aleatoria(ciudad),
-                # Intensidad de uso (distribución de Pareto: pocos clientes muy frecuentes)
                 "peso": min(self.rng.paretovariate(1.8), 8.0),
             })
         return personas
@@ -150,21 +121,16 @@ class Generador:
         return datetime(d.year, d.month, d.day, self.rng.randint(7, 22), self.rng.randint(0, 59))
 
 
-# ---------------------------------------------------------------------------
-# BASE DE DATOS DE VIAJES (PostgreSQL)
-# ---------------------------------------------------------------------------
 def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
     rng = g.rng
     cur = conn.cursor()
 
-    # Ubicaciones
     filas = [(c, z, info["estado"], lat, lon)
              for c, info in cat.CIUDADES.items() for z, lat, lon in info["zonas"]]
     ids = execute_values(cur, "INSERT INTO ubicaciones (ciudad, zona, estado, latitud, longitud) "
                               "VALUES %s RETURNING ubicacion_id", filas, page_size=len(filas), fetch=True)
     ubic = {(f[0], f[1]): i[0] for f, i in zip(filas, ids)}
 
-    # Clientes
     filas = []
     for p in personas_viajes:
         formato = rng.random()
@@ -175,7 +141,7 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
         else:
             tel = f"{p['prefijo']} {p['numero'][:3]} {p['numero'][3:]}"
         correo = p["correo"]
-        if rng.random() < 0.1:  # algunos usuarios escriben su correo con mayúsculas
+        if rng.random() < 0.1:
             correo = correo.capitalize()
         p["registro_viajes"] = g.fecha_registro()
         filas.append((f"V-{p['cedula']}", p["nombre"], p["apellido"], correo, tel,
@@ -186,12 +152,10 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
     for p, i in zip(personas_viajes, ids):
         p["cliente_id_viajes"] = i[0]
 
-    # Conductores y vehículos
     tipos = ["moto"] * 9 + ["sedan"] * 21 + ["suv"] * 7 + ["van"] * 3
     conductores = g.generar_personas(N_CONDUCTORES)
     filas_c = []
     for idx, (c, tipo) in enumerate(zip(conductores, tipos)):
-        # Los primeros de cada tipo ingresan temprano para garantizar disponibilidad
         temprano = idx % 7 == 0 or rng.random() < 0.7
         ingreso = g.fecha_entre(date(2023, 6, 1), date(2024, 12, 15)) if temprano \
             else g.fecha_entre(date(2025, 1, 1), date(2025, 9, 30))
@@ -228,7 +192,6 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
         c["vehiculo_id"] = i[0]
         c["tipos_servicio"] = {c["tipo"]} | ({"sedan_reciente"} if c["tipo"] == "sedan" and c["anio"] >= 2016 else set())
 
-    # Tarifas (dos versiones: 2025 y 2026 con aumento de 10 %)
     tarifas = {}
     for anio, factor, desde, hasta in ((2025, 1.0, date(2025, 1, 1), date(2025, 12, 31)),
                                        (2026, cat.AJUSTE_TARIFAS_2026, date(2026, 1, 1), None)):
@@ -240,7 +203,6 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
                         "RETURNING tarifa_id", (categoria, *valores, comision, desde, hasta))
             tarifas[(categoria, anio)] = (cur.fetchone()[0], *valores)
 
-    # Viajes
     clientes_ordenados = sorted(personas_viajes, key=lambda p: p["registro_viajes"])
     viajes, pagos_por_viaje = [], []
     calificaciones = {}
@@ -269,7 +231,7 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
             estado = rng.choices(["completado", "cancelado_cliente", "cancelado_conductor"], weights=[86, 9, 5])[0]
             conductor = rng.choice(disponibles)
             if estado == "cancelado_cliente" and rng.random() < 0.5:
-                conductor = None  # canceló antes de que se asignara un conductor
+                conductor = None
 
             fila = {
                 "cliente_id": cliente["cliente_id_viajes"],
@@ -306,7 +268,6 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
                     calificaciones.setdefault(conductor["conductor_id"], []).append(calif)
                 momento_pago = fin + timedelta(minutes=1)
                 if metodo.startswith("TARJETA") and rng.random() < 0.04:
-                    # tarjeta rechazada; el cliente paga luego con pago móvil
                     pagos.append((metodo, total, "rechazado", momento_pago))
                     metodo, momento_pago = "PAGO_MOVIL", momento_pago + timedelta(minutes=3)
                 estado_pago = "reembolsado" if rng.random() < 0.01 else "aprobado"
@@ -336,7 +297,6 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
     execute_values(cur, "INSERT INTO pagos (viaje_id, metodo_pago, monto, estado, referencia, fecha_pago) "
                         "VALUES %s", filas_pago, page_size=1000)
 
-    # Calificación promedio de cada conductor según sus viajes
     for conductor_id, notas in calificaciones.items():
         cur.execute("UPDATE conductores SET calificacion_promedio = %s WHERE conductor_id = %s",
                     (round(sum(notas) / len(notas), 2), conductor_id))
@@ -347,11 +307,7 @@ def sembrar_viajes(g: Generador, conn, personas_viajes: list[dict]) -> dict:
             "pagos": len(filas_pago)}
 
 
-# ---------------------------------------------------------------------------
-# BASE DE DATOS DE DELIVERY (MongoDB)
-# ---------------------------------------------------------------------------
 def variante_texto(rng, texto: str) -> str:
-    """Escritura libre del usuario: minúsculas, mayúsculas, sin acentos o espacios extra."""
     return rng.choice([texto, texto, texto.lower(), texto.upper(), sin_acentos(texto), f" {texto}  "])
 
 
@@ -377,7 +333,6 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
     rng = g.rng
     ahora = datetime.now(timezone.utc)
 
-    # Comercios y productos
     comercios, productos = [], []
     for i, (nombre, categoria, cocina, ciudad, plantilla) in enumerate(cat.COMERCIOS, start=1):
         alta = datetime.combine(g.fecha_entre(date(2024, 1, 1), date(2024, 12, 1)), datetime.min.time())
@@ -405,7 +360,6 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
             com["_productos"].append(prod)
     comercios_por_ciudad = {c: [m for m in comercios if m["direccion"]["ciudad"] == c] for c in cat.CIUDADES}
 
-    # Repartidores
     repartidores = []
     for i, p in enumerate(g.generar_personas(N_REPARTIDORES), start=1):
         ciudad = "Caracas" if i % 4 == 0 else ("San Francisco" if i % 7 == 0 else "Maracaibo")
@@ -420,13 +374,11 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
             "estado": "inactivo" if i in (9, 21) else "activo",
             "fecha_ingreso": a_utc(ingreso), "actualizado_en": ahora, "_ingreso": ingreso.date(),
         })
-    # Cada ciudad necesita repartidores desde el inicio
     for ciudad, idx in (("Maracaibo", 0), ("Caracas", 3), ("San Francisco", 6)):
         repartidores[idx]["ciudad"] = ciudad
         repartidores[idx]["_ingreso"] = date(2024, 6, 1)
         repartidores[idx]["fecha_ingreso"] = a_utc(datetime(2024, 6, 1))
 
-    # Clientes (cuentas). Los compartidos usan la MISMA cédula que en la app de viajes.
     cuentas = []
 
     def crear_cuenta(p: dict, con_documento: bool = True, correo: str | None = None) -> dict:
@@ -458,22 +410,20 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
         return cuenta
 
     for i, p in enumerate(compartidos):
-        sin_cedula = i in (10, 11)  # 2 clientes compartidos sin cédula: se integran por su correo
-        if sin_cedula or rng.random() < 0.45:  # mismo correo, pero escrito distinto
+        sin_cedula = i in (10, 11)
+        if sin_cedula or rng.random() < 0.45:
             correo = rng.choice([p["correo"].upper(), f" {p['correo']} ", p["correo"].capitalize(), p["correo"]])
-        else:  # otro correo
+        else:
             usuario = p["correo"].split("@")[0]
             correo = f"{usuario}{rng.randint(1, 99)}@{rng.choice(cat.DOMINIOS_CORREO)}"
         crear_cuenta(p, con_documento=not sin_cedula, correo=correo)
     for i, p in enumerate(solo_delivery):
-        crear_cuenta(p, con_documento=i >= 5,  # 5 clientes sin cédula: se integran por correo
+        crear_cuenta(p, con_documento=i >= 5,
                      correo=p["correo"].upper() if rng.random() < 0.15 else p["correo"])
-    # 3 clientes compartidos abrieron una SEGUNDA cuenta en delivery (cuenta duplicada)
     for p in compartidos[:3]:
         usuario = p["correo"].split("@")[0]
         crear_cuenta(p, correo=f"{usuario}.nuevo@{rng.choice(cat.DOMINIOS_CORREO)}")
 
-    # Pedidos, pagos y entregas
     cuentas_ordenadas = sorted(cuentas, key=lambda c: c["_registro"])
     pedidos, pagos, entregas = [], [], []
     for dia in dias(FECHA_INICIO, FECHA_FIN):
@@ -494,7 +444,7 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
             comercio = rng.choices(candidatos, weights=[c["_popularidad"] for c in candidatos])[0]
 
             n_lineas = min(rng.choices([1, 2, 3, 4], weights=[35, 35, 20, 10])[0], len(comercio["_productos"]))
-            factor_precio = 1 / 1.08 if dia.year == 2025 else 1.0  # los precios subieron 8 % en 2026
+            factor_precio = 1 / 1.08 if dia.year == 2025 else 1.0
             detalles = []
             for prod in rng.sample(comercio["_productos"], n_lineas):
                 cantidad = rng.choices([1, 2, 3, 4], weights=[60, 25, 10, 5])[0]
@@ -524,7 +474,6 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
                 "cupon": cupon, "actualizado_en": ahora,
             })
 
-            # Pago
             metodo = rng.choices(["cash", "credit_card", "debit_card", "mobile_payment", "wallet"],
                                  weights=[20, 15, 20, 35, 10])[0]
             ref = None if metodo == "cash" else f"TX{rng.randint(10**9, 10**10 - 1)}"
@@ -534,7 +483,6 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
                               "actualizado_en": ahora})
                 metodo, ref = "mobile_payment", f"TX{rng.randint(10**9, 10**10 - 1)}"
 
-            # Entrega
             asignacion = momento + timedelta(minutes=rng.uniform(2, 8))
             recogida = asignacion + timedelta(minutes=rng.uniform(8, 25))
             llegada = recogida + timedelta(minutes=distancia * rng.uniform(2.5, 4.0) + rng.uniform(2, 6))
@@ -556,7 +504,7 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
                                if rng.random() < 0.55 else None)
                 entregas.append(entrega)
             else:
-                if metodo != "cash":  # se cobró al pedir y luego se reembolsó
+                if metodo != "cash":
                     pagos.append({"pedido_id": pedido_id, "metodo": metodo, "monto": total, "moneda": "USD",
                                   "estado": "refunded", "referencia": ref, "fecha": a_utc(momento),
                                   "actualizado_en": ahora})
@@ -567,10 +515,9 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
                     entrega.update(estado="cancelada", distancia_km=None)
                     entregas.append(entrega)
 
-    # Anomalías controladas para demostrar la validación del ETL
-    pedidos[150]["total"] = -abs(pedidos[150]["total"])            # total negativo -> RECHAZO
-    pedidos[900]["cliente_id"] = g.oid(datetime(2025, 6, 1))       # cliente inexistente -> ADVERTENCIA
-    pedidos[1800]["detalles"][0]["producto_id"] = g.oid(datetime(2025, 6, 1))  # producto inexistente
+    pedidos[150]["total"] = -abs(pedidos[150]["total"])
+    pedidos[900]["cliente_id"] = g.oid(datetime(2025, 6, 1))
+    pedidos[1800]["detalles"][0]["producto_id"] = g.oid(datetime(2025, 6, 1))
 
     def limpiar(docs):
         return [{k: v for k, v in d.items() if not k.startswith("_") or k == "_id"} for d in docs]
@@ -587,7 +534,6 @@ def sembrar_delivery(g: Generador, db, compartidos: list[dict], solo_delivery: l
             "clientes": len(cuentas), "pedidos": len(pedidos), "pagos": len(pagos), "entregas": len(entregas)}
 
 
-# ---------------------------------------------------------------------------
 def main() -> int:
     parser = argparse.ArgumentParser(description="Genera datos de prueba para las bases operativas de MoviGo")
     parser.add_argument("--reset", action="store_true", help="vacía las bases operativas antes de cargar")

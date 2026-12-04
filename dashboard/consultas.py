@@ -1,10 +1,3 @@
-"""Consultas analíticas que alimentan el panel web.
-
-Todas las cifras salen del Data Warehouse (esquemas `dwh` y `etl_control`);
-el panel no lee las bases operativas. Los filtros llegan validados desde
-`server.py` y siempre se pasan como parámetros de psycopg2 (nunca se
-concatenan valores en el SQL).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,11 +12,10 @@ SERVICIOS = ("Viajes", "Delivery")
 @dataclass(frozen=True)
 class Filtros:
     anio: int | None = None
-    servicio: str | None = None   # 'Viajes' | 'Delivery' | None
+    servicio: str | None = None
     ciudad: str | None = None
 
     def clausula(self, col_anio: str, col_ciudad: str, col_servicio: str | None = None) -> tuple[str, dict]:
-        """Devuelve el WHERE (sin la palabra clave) y sus parámetros."""
         partes, params = ["TRUE"], {}
         if self.anio is not None:
             partes.append(f"{col_anio} = %(anio)s")
@@ -59,9 +51,6 @@ def _cursor(conn):
     return conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 
-# --------------------------------------------------------------------------
-# Catálogos para los filtros
-# --------------------------------------------------------------------------
 def opciones_filtros(conn) -> dict:
     with _cursor(conn) as cur:
         anios = [f["anio"] for f in _filas(cur, """
@@ -81,9 +70,6 @@ def opciones_filtros(conn) -> dict:
     return {"anios": anios, "ciudades": ciudades, "servicios": list(SERVICIOS), "rango": rango}
 
 
-# --------------------------------------------------------------------------
-# Resumen: ambos servicios a través de la vista de drill-across
-# --------------------------------------------------------------------------
 def _base_actividad(filtros: Filtros) -> tuple[str, dict]:
     where, params = filtros.clausula("f.anio", "u.ciudad", "a.servicio")
     cte = f"""
@@ -146,9 +132,6 @@ def resumen(conn, filtros: Filtros) -> dict:
             "hora": hora, "zonas": zonas, "metodos": metodos, "estados": estados}
 
 
-# --------------------------------------------------------------------------
-# Clientes: integración entre aplicaciones y segmentos
-# --------------------------------------------------------------------------
 def clientes(conn, filtros: Filtros) -> dict:
     cte, p = _base_actividad(filtros)
     with _cursor(conn) as cur:
@@ -195,9 +178,6 @@ def clientes(conn, filtros: Filtros) -> dict:
     return {"integracion": integracion, "segmentos": segmentos, "segmentos_total": segmentos_total, "top": top}
 
 
-# --------------------------------------------------------------------------
-# Delivery: fact_pedido y fact_detalle_pedido
-# --------------------------------------------------------------------------
 def delivery(conn, filtros: Filtros) -> dict:
     where, p = filtros.clausula("f.anio", "u.ciudad")
     base = f"""
@@ -244,9 +224,6 @@ def delivery(conn, filtros: Filtros) -> dict:
     return {"kpis": kpis, "categorias": categorias, "comercios": comercios, "productos": productos}
 
 
-# --------------------------------------------------------------------------
-# Viajes: fact_viaje
-# --------------------------------------------------------------------------
 def viajes(conn, filtros: Filtros) -> dict:
     where, p = filtros.clausula("f.anio", "u.ciudad")
     base = f"""
@@ -293,9 +270,6 @@ def viajes(conn, filtros: Filtros) -> dict:
     return {"kpis": kpis, "categorias": categorias, "conductores": conductores, "rutas": rutas}
 
 
-# --------------------------------------------------------------------------
-# ETL y calidad de datos
-# --------------------------------------------------------------------------
 TABLAS_DWH = ("dim_cliente", "map_cliente_origen", "dim_ubicacion", "dim_conductor", "dim_vehiculo",
               "dim_tarifa", "dim_comercio", "dim_producto", "dim_repartidor",
               "fact_viaje", "fact_pedido", "fact_detalle_pedido")
@@ -326,7 +300,7 @@ def etl(conn) -> dict:
             GROUP BY tipo, sistema_origen, entidad, id_origen, motivo
             ORDER BY tipo DESC, entidad, id_origen""")
         conteos = {}
-        for tabla in TABLAS_DWH:   # nombres fijos, no provienen del usuario
+        for tabla in TABLAS_DWH:
             cur.execute(f"SELECT COUNT(*) AS n FROM dwh.{tabla}")
             conteos[tabla] = cur.fetchone()["n"]
     return {"ejecuciones": ejecuciones, "marcas": marcas, "incidencias": incidencias,

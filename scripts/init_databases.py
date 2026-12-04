@@ -1,20 +1,10 @@
-"""Crea (o recrea) las estructuras de las tres bases de datos del proyecto.
-
-    python scripts/init_databases.py            # crea lo que falte (idempotente)
-    python scripts/init_databases.py --reset    # BORRA todo y lo vuelve a crear
-    python scripts/init_databases.py --solo dwh # solo una base: viajes | delivery | dwh
-
-- Viajes (PostgreSQL):   databases/sql_travel/schema.sql
-- Delivery (MongoDB):    databases/mongodb_delivery/schema.json (validadores + índices)
-- Data Warehouse (PG):   databases/data_warehouse/schema.sql
-"""
 from __future__ import annotations
 
 import argparse
 import json
 import sys
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 import psycopg2
 from psycopg2 import sql
 
@@ -28,11 +18,6 @@ ZONA_HORARIA = "America/Caracas"
 
 
 def asegurar_base_postgres(cfg: ConfigPostgres) -> None:
-    """Crea la base de datos si no existe (PostgreSQL instalado localmente, sin Docker)
-    y fija su zona horaria en la de Venezuela, igual que los contenedores de Docker.
-    Con Docker la base ya existe y sólo se confirma la zona horaria."""
-    # Se consulta el catálogo desde la base de mantenimiento "postgres" en lugar de interpretar el
-    # mensaje de error: PostgreSQL en español para Windows lo envía en otra codificación (WIN1252).
     admin = ConfigPostgres(cfg.host, cfg.port, "postgres", cfg.user, cfg.password)
     conn = conectar_postgres(admin)
     conn.autocommit = True
@@ -45,7 +30,6 @@ def asegurar_base_postgres(cfg: ConfigPostgres) -> None:
                             .format(sql.Identifier(cfg.dbname)))
     finally:
         conn.close()
-    # Las marcas de tiempo de la app de viajes las pone PostgreSQL (now()): se usan en hora de Venezuela
     conn = conectar_postgres(cfg)
     conn.autocommit = True
     try:
@@ -101,7 +85,6 @@ def init_delivery(reset: bool) -> None:
         existentes = set(db.list_collection_names())
         for nombre, conf in definicion["colecciones"].items():
             if nombre in existentes:
-                # Actualiza el validador de una colección ya existente
                 db.command("collMod", nombre, validator=conf["validador"],
                            validationLevel="strict", validationAction="error")
             else:
@@ -126,10 +109,10 @@ def main() -> int:
     try:
         for nombre in seleccion:
             tareas[nombre](args.reset)
-    except Exception as exc:  # noqa: BLE001 - mensaje claro para el usuario
+    except Exception as exc:
         print(f"\nERROR al inicializar: {exc}", file=sys.stderr)
-        print("Verifique que PostgreSQL y MongoDB estén en ejecución (servicios de Windows o "
-              "'docker compose ps') y los datos de conexión del archivo .env.", file=sys.stderr)
+        print("Verifique que los servicios de PostgreSQL y MongoDB estén en ejecución "
+              "y los datos de conexión del archivo .env.", file=sys.stderr)
         return 1
     print("\nBases de datos inicializadas correctamente.")
     return 0

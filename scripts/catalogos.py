@@ -1,11 +1,3 @@
-"""Catálogos usados para generar datos de prueba realistas de la empresa ficticia
-MoviGo (servicios de viajes y delivery en Venezuela). Todos los nombres de
-personas y comercios son inventados."""
-
-# ---------------------------------------------------------------------------
-# Geografía: ciudades y zonas donde opera MoviGo
-# (latitud/longitud aproximadas del centro de cada zona)
-# ---------------------------------------------------------------------------
 CIUDADES = {
     "Maracaibo": {
         "estado": "Zulia",
@@ -50,17 +42,12 @@ CIUDADES = {
     },
 }
 
-# Formas "sucias" en que la app de delivery recibe el nombre de una ciudad
-# (el usuario escribe libremente). El ETL las homologa.
 VARIANTES_CIUDAD = {
     "Maracaibo": ["Maracaibo", "maracaibo", "MARACAIBO", "Mcbo", "maracaibo "],
     "San Francisco": ["San Francisco", "san francisco", "SAN FRANCISCO", "Sn Francisco"],
     "Caracas": ["Caracas", "caracas", "CARACAS", "Ccs"],
 }
 
-# ---------------------------------------------------------------------------
-# Personas
-# ---------------------------------------------------------------------------
 NOMBRES_F = [
     "María", "Ana", "Carmen", "Luisa", "Gabriela", "Andrea", "Daniela", "Valentina",
     "Mariana", "Patricia", "Rosa", "Isabel", "Fernanda", "Camila", "Sofía", "Lucía",
@@ -81,9 +68,6 @@ APELLIDOS = [
 DOMINIOS_CORREO = ["gmail.com", "hotmail.com", "yahoo.com", "outlook.com"]
 PREFIJOS_TELEFONO = ["0412", "0414", "0416", "0424", "0426"]
 
-# ---------------------------------------------------------------------------
-# Vehículos (app de viajes)
-# ---------------------------------------------------------------------------
 VEHICULOS = {
     "moto": [("Bera", "SBR"), ("Empire", "Owen"), ("Suzuki", "GN125"), ("Yamaha", "YBR")],
     "sedan": [("Toyota", "Corolla"), ("Chevrolet", "Aveo"), ("Hyundai", "Accent"),
@@ -94,19 +78,14 @@ VEHICULOS = {
 }
 COLORES = ["Blanco", "Negro", "Gris", "Plata", "Rojo", "Azul", "Beige"]
 
-# Tarifas por categoría: (base, precio_km, precio_minuto, mínima, comisión %)
 TARIFAS_2025 = {
     "Moto": (1.00, 0.30, 0.05, 1.50, 15.0),
     "Economico": (1.50, 0.45, 0.08, 2.50, 20.0),
     "Confort": (2.00, 0.60, 0.10, 3.50, 22.0),
     "XL": (3.00, 0.80, 0.12, 5.00, 25.0),
 }
-AJUSTE_TARIFAS_2026 = 1.10  # aumento de 10 % a partir de 2026
+AJUSTE_TARIFAS_2026 = 1.10
 
-# ---------------------------------------------------------------------------
-# Comercios y productos (app de delivery)
-# (nombre, categoría, tipo de cocina, ciudad, plantilla de productos)
-# ---------------------------------------------------------------------------
 COMERCIOS = [
     ("Arepera El Budare", "restaurante", "venezolana", "Maracaibo", "venezolana"),
     ("Patacón Express", "comida_rapida", "zuliana", "Maracaibo", "patacon"),
@@ -140,7 +119,6 @@ COMERCIOS = [
     ("Wok Oriental", "restaurante", "china", "Caracas", "china"),
 ]
 
-# Plantillas de productos: (nombre, categoría, precio en USD)
 PRODUCTOS = {
     "venezolana": [("Arepa reina pepiada", "Arepas", 4.5), ("Arepa de pabellón", "Arepas", 5.0),
                    ("Arepa de queso", "Arepas", 3.0), ("Cachapa con queso de mano", "Cachapas", 6.5),
@@ -193,16 +171,11 @@ PRODUCTOS = {
 
 CUPONES = {"BIENVENIDA10": 0.10, "MOVIGO15": 0.15, "FINDE20": 0.20}
 
-# ---------------------------------------------------------------------------
-# Pesos horarios (0..23) de la demanda
-# ---------------------------------------------------------------------------
 PESO_HORA_VIAJES = [2, 1, 1, 1, 1, 3, 8, 14, 13, 8, 7, 8,
                     9, 9, 7, 7, 9, 13, 14, 12, 10, 8, 6, 4]
 PESO_HORA_DELIVERY = [1, 0.5, 0.3, 0.2, 0.2, 0.3, 1, 3, 4, 3, 4, 9,
                       14, 13, 7, 4, 4, 6, 10, 14, 13, 9, 5, 2]
-# Factor por día de la semana (lunes=0 ... domingo=6)
 FACTOR_DIA_VIAJES = [0.90, 0.90, 0.95, 1.00, 1.30, 1.35, 0.85]
 FACTOR_DIA_DELIVERY = [0.85, 0.85, 0.90, 0.95, 1.30, 1.40, 1.30]
-# Factor por mes (estacionalidad): diciembre alto, enero bajo, vacaciones de julio-agosto
 FACTOR_MES = {1: 0.85, 2: 0.95, 3: 1.0, 4: 1.0, 5: 1.0, 6: 1.0,
               7: 1.10, 8: 1.10, 9: 0.95, 10: 1.0, 11: 1.05, 12: 1.35}

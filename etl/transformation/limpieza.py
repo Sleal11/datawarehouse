@@ -1,8 +1,3 @@
-"""Funciones puras de limpieza y normalización de datos.
-
-Cada función recibe un valor "sucio" tal como llega de una base operativa y
-devuelve el valor normalizado (o None si no es recuperable).
-"""
 from __future__ import annotations
 
 import re
@@ -17,11 +12,7 @@ _RE_EMAIL = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
 _CENTAVO = Decimal("0.01")
 
 
-# ---------------------------------------------------------------------------
-# Texto
-# ---------------------------------------------------------------------------
 def espacios(texto) -> str | None:
-    """Quita espacios al inicio/fin y colapsa espacios internos múltiples."""
     if texto is None:
         return None
     limpio = " ".join(str(texto).split())
@@ -33,13 +24,10 @@ def sin_acentos(texto: str) -> str:
 
 
 def clave_texto(texto) -> str:
-    """Forma canónica para comparar textos: sin acentos, minúsculas, espacios simples."""
     return sin_acentos(espacios(texto) or "").lower()
 
 
 def nombre_propio(texto) -> str | None:
-    """'maria  PEREZ de la rosa ' -> 'Maria Perez de la Rosa'.
-    Respeta el texto si ya viene con mayúsculas y minúsculas mezcladas correctamente."""
     texto = espacios(texto)
     if texto is None:
         return None
@@ -54,9 +42,6 @@ def nombre_propio(texto) -> str | None:
     return " ".join(palabras)
 
 
-# ---------------------------------------------------------------------------
-# Datos de contacto e identidad
-# ---------------------------------------------------------------------------
 def normalizar_email(email) -> str | None:
     email = espacios(email)
     if email is None:
@@ -66,8 +51,6 @@ def normalizar_email(email) -> str | None:
 
 
 def normalizar_telefono(telefono) -> str | None:
-    """Convierte cualquier formato venezolano a E.164: '+584141234567'.
-    Acepta '0414-1234567', '+58 414 1234567', '(0414) 123 45 67', '584141234567'..."""
     if telefono is None:
         return None
     digitos = re.sub(r"\D", "", str(telefono))
@@ -81,8 +64,6 @@ def normalizar_telefono(telefono) -> str | None:
 
 
 def normalizar_cedula(cedula) -> str | None:
-    """'v-12.345.678', 'V12345678', '12345678', 'V 12345678' -> 'V-12345678'.
-    La nacionalidad por defecto es V (venezolano)."""
     cedula = espacios(cedula)
     if cedula is None:
         return None
@@ -94,14 +75,10 @@ def normalizar_cedula(cedula) -> str | None:
     return f"{nacionalidad}-{int(digitos)}"
 
 
-# ---------------------------------------------------------------------------
-# Números y fechas
-# ---------------------------------------------------------------------------
 def a_decimal(valor, defecto: Decimal | None = None) -> Decimal | None:
-    """Convierte int/float/str/Decimal128 a Decimal con 2 decimales."""
     if valor is None:
         return defecto
-    if hasattr(valor, "to_decimal"):  # bson.Decimal128
+    if hasattr(valor, "to_decimal"):
         valor = valor.to_decimal()
     try:
         return Decimal(str(valor)).quantize(_CENTAVO, rounding=ROUND_HALF_UP)
@@ -110,7 +87,6 @@ def a_decimal(valor, defecto: Decimal | None = None) -> Decimal | None:
 
 
 def utc_a_local(momento: datetime | None) -> datetime | None:
-    """MongoDB guarda UTC; el DWH trabaja en hora local de Venezuela (UTC-4)."""
     if momento is None:
         return None
     if momento.tzinfo is not None:

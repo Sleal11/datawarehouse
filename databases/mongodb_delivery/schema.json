@@ -1,5 +1,4 @@
 {
-  "_descripcion": "MoviGo Delivery - Base operativa MongoDB. Validadores $jsonSchema e índices por colección. Lo aplica scripts/init_databases.py.",
   "colecciones": {
     "clientes": {
       "validador": {
@@ -7,9 +6,9 @@
           "bsonType": "object",
           "required": ["codigo", "nombre_completo", "correo", "fecha_registro", "actualizado_en"],
           "properties": {
-            "codigo": {"bsonType": "string", "description": "Código de negocio del cliente (CLI-D-00001)"},
+            "codigo": {"bsonType": "string"},
             "nombre_completo": {"bsonType": "string"},
-            "documento_identidad": {"bsonType": ["string", "null"], "description": "Cédula tal como la escribe el usuario"},
+            "documento_identidad": {"bsonType": ["string", "null"]},
             "correo": {"bsonType": "string"},
             "telefono": {"bsonType": ["string", "null"]},
             "direcciones": {
@@ -132,7 +131,7 @@
             "codigo": {"bsonType": "string"},
             "cliente_id": {"bsonType": "objectId"},
             "comercio_id": {"bsonType": "objectId"},
-            "fecha_pedido": {"bsonType": "date", "description": "Fecha en UTC"},
+            "fecha_pedido": {"bsonType": "date"},
             "estado": {"enum": ["pendiente", "preparando", "en_camino", "entregado", "cancelado", "rechazado_comercio"]},
             "direccion_entrega": {
               "bsonType": "object",

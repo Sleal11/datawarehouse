@@ -1,16 +1,3 @@
-"""Integración de clientes de ambas aplicaciones en un único cliente analítico.
-
-Regla de identidad (clave de integración):
-  1. Cédula normalizada  -> 'CED:V-12345678'
-  2. Si no hay cédula, el correo normalizado se compara con los correos ya
-     conocidos (de la otra app o del DWH); si coincide se usa esa identidad.
-  3. Si no hay coincidencia -> 'EMAIL:correo@dominio.com'
-Regla de supervivencia (qué valor se conserva si las apps difieren):
-  - Los datos de la app de VIAJES tienen prioridad (validados con restricciones SQL).
-  - La app de DELIVERY solo completa los atributos que estén vacíos,
-    salvo que el cliente exista únicamente en delivery.
-  - fecha_registro = la más antigua; las banderas de uso se acumulan (OR).
-"""
 from __future__ import annotations
 
 from etl.config import SISTEMA_DELIVERY, SISTEMA_VIAJES
@@ -67,7 +54,7 @@ def desde_delivery(docs: list[dict], catalogo: CatalogoUbicaciones, inc: Inciden
             "cedula": cedula,
             "nombre_completo": nombre_propio(d.get("nombre_completo")) or "Sin nombre",
             "email": email, "telefono": normalizar_telefono(d.get("telefono")),
-            "fecha_nacimiento": None,  # la app de delivery no registra este dato
+            "fecha_nacimiento": None,
             "ciudad_residencia": ubic[0] if ubic else None,
             "zona_residencia": ubic[1] if ubic else None,
             "fecha_registro": como_fecha(utc_a_local(d.get("fecha_registro"))),
@@ -77,10 +64,8 @@ def desde_delivery(docs: list[dict], catalogo: CatalogoUbicaciones, inc: Inciden
 
 
 def asignar_claves(registros: list[dict], correos_conocidos: dict[str, str]) -> None:
-    """Asigna 'clave_integracion' a cada registro.
-    correos_conocidos: correo -> clave CED:... ya existente en el DWH."""
     correos = dict(correos_conocidos)
-    for r in registros:  # primero los que tienen cédula, para conocer sus correos
+    for r in registros:
         if r["cedula"]:
             r["clave_integracion"] = f"CED:{r['cedula']}"
             if r["email"]:
@@ -91,7 +76,6 @@ def asignar_claves(registros: list[dict], correos_conocidos: dict[str, str]) -> 
 
 
 def fusionar(actual: dict | None, nuevo: dict) -> dict:
-    """Combina dos versiones del mismo cliente aplicando la regla de supervivencia."""
     if actual is None:
         return {k: nuevo[k] for k in ATRIBUTOS}
     prioridad_nuevo = nuevo["fuente_principal"] == "VIAJES" or actual["fuente_principal"] == "DELIVERY"
@@ -100,7 +84,6 @@ def fusionar(actual: dict | None, nuevo: dict) -> dict:
     r["nombre_completo"] = preferido["nombre_completo"] or secundario["nombre_completo"]
     for campo in ("cedula", "email", "telefono", "fecha_nacimiento"):
         r[campo] = preferido[campo] if preferido[campo] is not None else secundario[campo]
-    # ciudad y zona se toman juntas para no mezclar ubicaciones
     origen_ubic = preferido if preferido["ciudad_residencia"] else secundario
     r["ciudad_residencia"] = origen_ubic["ciudad_residencia"]
     r["zona_residencia"] = origen_ubic["zona_residencia"]
@@ -114,13 +97,6 @@ def fusionar(actual: dict | None, nuevo: dict) -> dict:
 
 
 def consolidar(registros: list[dict], existentes: dict[str, dict]) -> tuple[list[dict], list[tuple]]:
-    """Agrupa por clave de integración y fusiona con lo que ya existe en el DWH.
-
-    Devuelve:
-      - filas de dim_cliente que cambiaron o son nuevas (con su clave)
-      - pares (sistema_origen, id_origen, clave_integracion) para el mapa de trazabilidad
-    """
-    # Orden: delivery primero (cuentas más antiguas antes), luego viajes, que tiene prioridad
     ordenados = sorted(registros, key=lambda r: (r["fuente_principal"] == "VIAJES",
                                                  str(r["fecha_registro"] or "")))
     resultado: dict[str, dict] = {}

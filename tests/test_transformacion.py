@@ -1,6 +1,3 @@
-"""Pruebas unitarias de las reglas de limpieza, homologación e integración.
-No requieren bases de datos:   python -m unittest discover -s tests -v
-"""
 import sys
 import unittest
 from datetime import date, datetime
@@ -9,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from etl.transformation import clientes as tr_clientes  # noqa: E402
-from etl.transformation.homologacion import (ESTADO_PEDIDO, ESTADO_VIAJE, METODO_PAGO,  # noqa: E402
+from etl.transformation import clientes as tr_clientes
+from etl.transformation.homologacion import (ESTADO_PEDIDO, ESTADO_VIAJE, METODO_PAGO,
                                              CatalogoUbicaciones, homologar_ciudad)
-from etl.transformation.limpieza import (a_decimal, fecha_key, hora_key, nombre_propio,  # noqa: E402
+from etl.transformation.limpieza import (a_decimal, fecha_key, hora_key, nombre_propio,
                                          normalizar_cedula, normalizar_email, normalizar_telefono,
                                          utc_a_local)
 
@@ -38,7 +35,7 @@ class TestLimpieza(unittest.TestCase):
     def test_nombre_propio(self):
         self.assertEqual(nombre_propio("maria  perez "), "Maria Perez")
         self.assertEqual(nombre_propio("MARÍA PÉREZ DE LA ROSA"), "María Pérez de la Rosa")
-        self.assertEqual(nombre_propio("José McDonald"), "José McDonald")  # respeta mayúsculas mixtas
+        self.assertEqual(nombre_propio("José McDonald"), "José McDonald")
 
     def test_utc_a_hora_local_venezuela(self):
         self.assertEqual(utc_a_local(datetime(2025, 3, 1, 2, 30)), datetime(2025, 2, 28, 22, 30))
@@ -61,7 +58,6 @@ class TestHomologacion(unittest.TestCase):
         catalogo = CatalogoUbicaciones()
         catalogo.registrar("Maracaibo", "Circunvalación 2", "Zulia")
         self.assertEqual(catalogo.resolver("mcbo", "  CIRCUNVALACION   2", "MONGO"), ("Maracaibo", "Circunvalación 2"))
-        # Una zona desconocida se acepta con formato de nombre propio
         self.assertEqual(catalogo.resolver("Caracas", "altamira", "MONGO"), ("Caracas", "Altamira"))
         self.assertEqual(len(catalogo.todas()), 2)
 
@@ -91,11 +87,11 @@ class TestIntegracionClientes(unittest.TestCase):
         cambios, mapa = tr_clientes.consolidar([d, v], {})
         self.assertEqual(len(cambios), 1)
         c = cambios[0]
-        self.assertEqual(c["nombre_completo"], "Ana Pérez")         # prioridad a la app de viajes
-        self.assertEqual(c["telefono"], "+584140000000")            # delivery completa lo que falta
-        self.assertEqual(c["fecha_registro"], date(2024, 9, 1))     # la fecha más antigua
+        self.assertEqual(c["nombre_completo"], "Ana Pérez")
+        self.assertEqual(c["telefono"], "+584140000000")
+        self.assertEqual(c["fecha_registro"], date(2024, 9, 1))
         self.assertTrue(c["es_cliente_viajes"] and c["es_cliente_delivery"])
-        self.assertEqual(len(mapa), 2)                              # ambas cuentas trazadas
+        self.assertEqual(len(mapa), 2)
 
     def test_sin_cedula_se_integra_por_correo(self):
         v = self.registro("VIAJES", cedula="V-2", email="luis@x.com")
@@ -109,7 +105,7 @@ class TestIntegracionClientes(unittest.TestCase):
         cambios, _ = tr_clientes.consolidar([v], {})
         existentes = {"CED:V-3": {k: cambios[0][k] for k in tr_clientes.ATRIBUTOS}}
         cambios2, _ = tr_clientes.consolidar([v], existentes)
-        self.assertEqual(cambios2, [])  # idempotencia a nivel de dimensión
+        self.assertEqual(cambios2, [])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,4 @@
 -- Pregunta: ¿Cuáles son las zonas con mayor cantidad de viajes y entregas?
--- Viajes: zona de ORIGEN del viaje. Entregas: zona de DESTINO de pedidos entregados.
--- Ambas medidas usan la misma dimensión conformada dim_ubicacion.
 WITH viajes AS (
     SELECT ubicacion_origen_key AS ubicacion_key, COUNT(*) AS viajes, SUM(monto_pagado) AS ingresos_viajes
     FROM dwh.fact_viaje WHERE es_completado = 1

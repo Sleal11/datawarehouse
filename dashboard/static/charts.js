@@ -1,24 +1,11 @@
-/*
- * Gráficos SVG del panel MoviGo (sin dependencias).
- *
- * Reglas de diseño aplicadas:
- *  - un solo eje Y por gráfico; cuadrícula de 1px, sólida y discreta
- *  - barras de 24px como máximo, extremo de datos redondeado (4px) y base recta
- *  - 2px de separación (color de superficie) entre segmentos y barras contiguas
- *  - líneas de 2px; marcadores de 8px con anillo de 2px del color de superficie
- *  - leyenda para 2+ series y etiquetas directas selectivas (sólo el final de cada línea)
- *  - textos en tinta de texto, nunca en el color de la serie
- *  - tooltips construidos con textContent; también accesibles con el teclado
- */
 (function () {
   "use strict";
 
   const NS = "http://www.w3.org/2000/svg";
-  const GAP = 2;          // separación entre marcas contiguas
-  const BAR_MAX = 24;     // grosor máximo de barra
-  const RADIUS = 4;       // redondeo del extremo de datos
+  const GAP = 2;
+  const BAR_MAX = 24;
+  const RADIUS = 4;
 
-  // ------------------------------------------------------------------ utilidades
   function svgEl(tag, attrs, parent) {
     const n = document.createElementNS(NS, tag);
     if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
@@ -56,21 +43,18 @@
     return { max: Math.ceil(maxValue / step - 1e-9) * step, step };
   }
 
-  // Barra vertical: base recta, extremo superior redondeado
   function columnPath(x, y, w, h) {
     const r = Math.min(RADIUS, w / 2, h);
     if (h <= 0) return "";
     return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
   }
 
-  // Barra horizontal: base izquierda recta; extremo derecho redondeado si `round`
   function rowPath(x, y, w, h, round) {
     if (w <= 0) return "";
     const r = round ? Math.min(RADIUS, h / 2, w) : 0;
     return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
   }
 
-  // ------------------------------------------------------------------ tooltip
   const tooltip = document.createElement("div");
   tooltip.className = "tooltip";
   tooltip.setAttribute("role", "status");
@@ -80,7 +64,6 @@
     if (!tooltip.isConnected) document.body.appendChild(tooltip);
   }
 
-  /** rows: [{color, value, label}] */
   function showTooltip(clientX, clientY, title, rows) {
     ensureTooltip();
     tooltip.replaceChildren();
@@ -127,7 +110,6 @@
     return [r.left + r.width / 2, r.top];
   }
 
-  // ------------------------------------------------------------------ base común
   function prepare(container, height, label) {
     container.replaceChildren();
     const width = Math.max(container.clientWidth, 280);
@@ -167,11 +149,6 @@
     });
   }
 
-  // ------------------------------------------------------------------ línea
-  /**
-   * opts: { labels: [..], tooltipLabels?: [..], series: [{name, color, values}],
-   *         fmt, axisFmt, height, ariaLabel }
-   */
   function line(container, opts) {
     const height = opts.height || 280;
     const { svg, width } = prepare(container, height, opts.ariaLabel);
@@ -181,7 +158,6 @@
     const scale = niceScale(Math.max(0, ...all));
     const axisFmt = opts.axisFmt || opts.fmt;
 
-    // Etiquetas directas al final de cada línea (nombre de la serie)
     const endW = Math.max(...opts.series.map((s) => textWidth(s.name, 12))) + 18;
     const top = 12, bottom = 28;
     const left = yAxisWidth(scale, axisFmt);
@@ -204,7 +180,6 @@
       paint(svgEl("path", { d, class: "series-line" }, svg), "stroke", s.color);
       if (last >= 0) ends.push({ s, i: last, y: yOf(s.values[last]) });
     }
-    // Separar etiquetas finales que chocarían (mínimo 14px)
     ends.sort((a, b) => a.y - b.y);
     for (let k = 1; k < ends.length; k++) {
       if (ends[k].y - ends[k - 1].y < 14) ends[k].labelY = (ends[k - 1].labelY || ends[k - 1].y) + 14;
@@ -215,7 +190,6 @@
       t.textContent = e.s.name;
     }
 
-    // Capa de interacción: cruz vertical + tooltip con todas las series
     const hover = svgEl("g", { class: "hover-layer" }, svg);
     const cross = svgEl("line", { y1: top, y2: top + plotH, class: "crosshair" }, hover);
     const dots = opts.series.map((s) => paint(svgEl("circle", { r: 4, class: "dot" }, hover), "fill", s.color));
@@ -260,8 +234,6 @@
     });
   }
 
-  // ------------------------------------------------------------------ columnas agrupadas
-  /** opts: { labels, tooltipLabels?, series: [{name, color, values}], fmt, axisFmt, height, ariaLabel } */
   function columns(container, opts) {
     const height = opts.height || 260;
     const { svg, width } = prepare(container, height, opts.ariaLabel);
@@ -300,12 +272,6 @@
     }
   }
 
-  // ------------------------------------------------------------------ barras horizontales
-  /**
-   * Barras horizontales simples o apiladas.
-   * opts: { rows: [{label, title?, values: [..]}], series: [{name, color}], fmt, ariaLabel }
-   * El total de cada fila se rotula al final de la barra (etiqueta directa selectiva).
-   */
   function bars(container, opts) {
     const rowH = opts.rowHeight || 30;
     const thick = Math.min(BAR_MAX, opts.thickness || 16);
@@ -340,7 +306,6 @@
       value.textContent = opts.fmt(totals[i]);
 
       const hit = svgEl("rect", { x: 0, y: yMid - rowH / 2, width, height: rowH, class: "hit", tabindex: 0 }, svg);
-      // Tooltip: sólo las partes con valor; el total cuando la barra está apilada
       const rows = opts.series
         .map((s, k) => ({ color: s.color, value: opts.fmt(row.values[k] || 0), label: s.name, v: row.values[k] || 0 }))
         .filter((r) => r.v > 0 || opts.series.length === 1);
@@ -357,8 +322,6 @@
     });
   }
 
-  // ------------------------------------------------------------------ barra segmentada (HTML)
-  /** parts: [{name, color, value}] ; fmt para el tooltip */
   function segmented(container, parts, fmt) {
     container.replaceChildren();
     const total = parts.reduce((a, p) => a + p.value, 0);
@@ -385,7 +348,6 @@
       bar.appendChild(block);
     }
     container.appendChild(bar);
-    // Ocultar el porcentaje en bloques demasiado angostos (queda en tooltip y tabla)
     requestAnimationFrame(() => {
       for (const b of bar.children) b.classList.toggle("is-narrow", b.clientWidth < 52);
     });
@@ -395,7 +357,6 @@
     return total ? `${((100 * v) / total).toFixed(1)}%` : "0%";
   }
 
-  // ------------------------------------------------------------------ leyenda
   function legend(container, series, kind) {
     container.replaceChildren();
     for (const s of series) {

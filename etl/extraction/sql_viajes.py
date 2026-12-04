@@ -1,9 +1,3 @@
-"""Extracción desde la base operativa de VIAJES (PostgreSQL).
-
-Extracción incremental: cada consulta recibe la marca de agua (última fecha
-`actualizado_en` procesada). Con marca None se extrae todo (carga completa).
-Los catálogos pequeños (ubicaciones, tarifas) se extraen siempre completos.
-"""
 from __future__ import annotations
 
 import logging
@@ -62,9 +56,6 @@ def extraer_vehiculos(conn, desde: datetime | None) -> list[dict]:
 
 
 def extraer_viajes(conn, desde_viajes: datetime | None, desde_pagos: datetime | None) -> list[dict]:
-    """Viajes nuevos o modificados, o cuyos pagos cambiaron, con sus pagos ya
-    resumidos (monto aprobado y método de pago efectivo) y las ubicaciones
-    de origen/destino desnormalizadas (ciudad, zona)."""
     return _consultar(conn, """
         SELECT v.viaje_id, v.cliente_id, v.conductor_id, v.vehiculo_id, v.tarifa_id,
                v.fecha_solicitud, v.fecha_inicio, v.fecha_fin, v.distancia_km, v.duracion_min,
@@ -94,7 +85,6 @@ def extraer_viajes(conn, desde_viajes: datetime | None, desde_pagos: datetime | 
 
 
 def extraer_todo(conn, marcas: dict) -> dict:
-    """Ejecuta todas las extracciones de la app de viajes."""
     m = marcas.get
     datos = {
         "ubicaciones": extraer_ubicaciones(conn),
@@ -110,7 +100,6 @@ def extraer_todo(conn, marcas: dict) -> dict:
 
 
 def nuevas_marcas(datos: dict) -> dict:
-    """Calcula las marcas de agua a partir de lo extraído (máximo actualizado_en)."""
     def maximo(filas, campo="actualizado_en"):
         valores = [f[campo] for f in filas if f.get(campo) is not None]
         return max(valores) if valores else None

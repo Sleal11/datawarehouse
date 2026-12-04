@@ -1,4 +1,3 @@
-"""Bitácora del ETL: ejecuciones, marcas de agua e incidencias (esquema etl_control)."""
 from __future__ import annotations
 
 import json
@@ -35,7 +34,6 @@ def leer_marcas(conn) -> dict:
 
 
 def guardar_marcas(cur, marcas: dict[str, datetime | None], ejecucion_id: int) -> None:
-    """Guarda la marca de agua de cada entidad (nunca retrocede)."""
     filas = [(entidad, marca, ejecucion_id) for entidad, marca in marcas.items() if marca is not None]
     if filas:
         execute_values(cur, """

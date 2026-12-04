@@ -1,5 +1,4 @@
 -- Pregunta: ¿En qué horas del día se concentra la demanda de cada servicio?
--- (Las fechas de MongoDB llegan en UTC; el ETL las convierte a hora local de Venezuela.)
 SELECT h.hora_texto,
        h.franja_horaria,
        COUNT(*) FILTER (WHERE a.servicio = 'Viajes')   AS viajes,

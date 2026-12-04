@@ -1,5 +1,4 @@
 -- Pregunta: ¿Cómo se comporta la actividad de la empresa a lo largo del tiempo?
--- Serie mensual con crecimiento respecto al mes anterior y promedio móvil de 3 meses.
 WITH mensual AS (
     SELECT f.anio_mes,
            COUNT(*) FILTER (WHERE a.servicio = 'Viajes')   AS viajes,

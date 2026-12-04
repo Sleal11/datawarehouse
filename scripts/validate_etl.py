@@ -1,13 +1,3 @@
-"""Pruebas automáticas del proceso ETL: compara las bases operativas con el
-Data Warehouse (reconciliación), verifica que no haya duplicados, la integridad
-referencial, la homologación horaria, la idempotencia y la carga incremental.
-
-    python scripts/validate_etl.py                   # pruebas sobre el estado actual
-    python scripts/validate_etl.py --con-actividad   # además simula actividad nueva y
-                                                     # prueba la carga incremental
-
-Termina con código 0 si todas las pruebas pasan y 1 si alguna falla.
-"""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +7,7 @@ import sys
 from datetime import timedelta
 from decimal import Decimal
 
-import _bootstrap  # noqa: F401
+import _bootstrap
 
 from etl import main as etl_main
 from etl.config import RAIZ_PROYECTO, UTC_OFFSET_HORAS
@@ -46,11 +36,7 @@ def uno(conn, sql: str, params=None):
         return cur.fetchone()[0]
 
 
-# ---------------------------------------------------------------------------
-# Reconciliación origen vs. DWH
-# ---------------------------------------------------------------------------
 def pedidos_validos(db) -> list[dict]:
-    """Pedidos que el ETL debe cargar (mismas reglas de rechazo documentadas)."""
     return [p for p in db.pedidos.find()
             if p.get("fecha_pedido") and p.get("detalles") and (p.get("total") or 0) >= 0]
 
@@ -130,9 +116,6 @@ def reconciliar(conn_v, db, conn_dwh) -> None:
               f"{errores} diferencias")
 
 
-# ---------------------------------------------------------------------------
-# Calidad del DWH
-# ---------------------------------------------------------------------------
 def calidad_dwh(conn_dwh) -> None:
     seccion("Duplicados e integridad referencial en el DWH")
     claves_naturales = {
@@ -165,11 +148,7 @@ def calidad_dwh(conn_dwh) -> None:
               f"{desconocidos} hechos, {advertencias} advertencias")
 
 
-# ---------------------------------------------------------------------------
-# Idempotencia e incremental
-# ---------------------------------------------------------------------------
 def foto(conn_dwh) -> dict:
-    """Conteos y sumas de control de las tablas del DWH."""
     consultas = {
         "fact_viaje": "SELECT COUNT(*), SUM(monto_total), SUM(monto_pagado), SUM(ingreso_plataforma) FROM dwh.fact_viaje",
         "fact_pedido": "SELECT COUNT(*), SUM(monto_total), SUM(monto_pagado), SUM(ingreso_plataforma) FROM dwh.fact_pedido",
@@ -206,7 +185,7 @@ def atomicidad(conn_dwh) -> None:
     def falla_simulada(*_args, **_kwargs):
         raise RuntimeError("falla simulada durante la carga de fact_detalle_pedido")
 
-    etl_main.hechos.cargar_detalles = falla_simulada  # los viajes y pedidos ya se habrán escrito
+    etl_main.hechos.cargar_detalles = falla_simulada
     try:
         etl_main.ejecutar(completo=True)
         fallo = False
@@ -245,7 +224,6 @@ def main() -> int:
                         help="simula actividad nueva y prueba la carga incremental")
     args = parser.parse_args()
 
-    # El log detallado del ETL (incluida la falla simulada) va a logs/validacion.log
     consola = logging.StreamHandler(sys.stdout)
     consola.setLevel(logging.CRITICAL)
     logging.getLogger().addHandler(consola)

@@ -1,8 +1,3 @@
-/* Panel MoviGo — lógica de la interfaz.
- * Lee la API JSON de dashboard/server.py (que consulta el Data Warehouse) y
- * dibuja tarjetas, gráficos y tablas. Todo el texto proveniente de datos se
- * inserta con textContent.
- */
 (function () {
   "use strict";
 
@@ -10,7 +5,6 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-  // ------------------------------------------------------------------ constantes
   const SERIES = [
     { key: "Viajes", name: "Viajes", color: "var(--s-viajes)" },
     { key: "Delivery", name: "Delivery", color: "var(--s-delivery)" },
@@ -35,7 +29,6 @@
     viajes: "Ciudad: zona de origen del viaje. El filtro de servicio no aplica en esta sección.",
   };
 
-  // ------------------------------------------------------------------ formatos
   const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
   const nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const nf2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -60,7 +53,6 @@
     },
   };
 
-  // ------------------------------------------------------------------ estado
   const state = { tab: "resumen", anio: "", servicio: "", ciudad: "" };
   const cache = new Map();
   let rango = null;
@@ -82,8 +74,6 @@
     history.replaceState(null, "", `#${state.tab}${q ? `?${q}` : ""}`);
   }
 
-  // ------------------------------------------------------------------ API
-  // La página debe abrirse a través de dashboard/server.py: sin él no existe /api
   const SIN_SERVIDOR = "No hay conexión con el servidor del panel. Ejecute «python dashboard/server.py» en la raíz " +
     "del proyecto y abra http://127.0.0.1:8000 (no abra index.html directamente ni con la vista previa del editor).";
 
@@ -93,10 +83,10 @@
     try {
       resp = await fetch(url, opciones);
     } catch (err) {
-      throw new Error(SIN_SERVIDOR);   // servidor detenido o página servida por otro programa
+      throw new Error(SIN_SERVIDOR);
     }
     const data = await resp.json().catch(() => null);
-    if (data === null) throw new Error(SIN_SERVIDOR);   // respondió algo que no es la API del panel
+    if (data === null) throw new Error(SIN_SERVIDOR);
     return { resp, data };
   }
 
@@ -123,7 +113,6 @@
     a.hidden = !msg;
   }
 
-  // ------------------------------------------------------------------ utilidades DOM
   function h(tag, opts, children) {
     const n = document.createElement(tag);
     if (opts) {
@@ -172,7 +161,6 @@
 
   const ESTADOS_ETL = { EXITOSO: ["good", "Exitoso"], FALLIDO: ["critical", "Fallido"], EN_CURSO: ["warning", "En curso"] };
 
-  /** columns: [{label, get(row, i) -> string|Node, num?, className?}] */
   function tabla(container, columns, rows, vacio) {
     container.replaceChildren();
     if (!rows.length) {
@@ -202,8 +190,7 @@
     ])));
   }
 
-  // ------------------------------------------------------------------ tarjetas con gráfico
-  const tarjetas = new Map(); // clave -> {draw, plot}
+  const tarjetas = new Map();
 
   function tarjeta(clave, { series, legendKind, draw, columns, rows, foot }) {
     const card = $(`[data-chart="${clave}"]`);
@@ -232,7 +219,6 @@
     }
   }
 
-  // Botones «Tabla»: alternan entre el gráfico y su tabla de datos
   document.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-toggle-table]");
     if (!btn) return;
@@ -256,7 +242,6 @@
     return state.servicio ? SERIES.filter((s) => s.key === state.servicio) : SERIES;
   }
 
-  // ------------------------------------------------------------------ RESUMEN
   function renderResumen(d) {
     const k = d.kpis;
     $("#r-monto").textContent = fmt.usd0(k.monto_pagado);
@@ -283,7 +268,6 @@
 
     const series = seriesActivas();
 
-    // Tendencia mensual
     const meses = [...new Set(d.mensual.map((r) => r.anio_mes))].sort();
     const mapa = new Map(d.mensual.map((r) => [`${r.anio_mes}|${r.servicio}`, r]));
     let nota = "";
@@ -311,7 +295,6 @@
       rows: meses.map((m, i) => Object.assign({ mes: etiquetasTooltip[i] }, ...serieMes.map((s) => ({ [s.key]: s.values[i] })))),
     });
 
-    // Día de la semana
     const dias = [...new Map(d.dia_semana.map((r) => [r.dia_semana, r.nombre_dia])).entries()].sort((a, b) => a[0] - b[0]);
     const mapaDia = new Map(d.dia_semana.map((r) => [`${r.dia_semana}|${r.servicio}`, r.servicios]));
     const serieDia = series.map((s) => ({ ...s, values: dias.map(([n]) => mapaDia.get(`${n}|${s.key}`) || 0) }));
@@ -324,7 +307,6 @@
       rows: dias.map(([, nom], i) => Object.assign({ dia: nom }, ...serieDia.map((s) => ({ [s.key]: s.values[i] })))),
     });
 
-    // Hora del día
     const horas = Array.from({ length: 24 }, (_, i) => i);
     const mapaHora = new Map(d.hora.map((r) => [`${r.hora}|${r.servicio}`, r.servicios]));
     const serieHora = series.map((s) => ({ ...s, values: horas.map((hh) => mapaHora.get(`${hh}|${s.key}`) || 0) }));
@@ -338,17 +320,14 @@
       rows: horas.map((n, i) => Object.assign({ hora: `${hh(n)}:00` }, ...serieHora.map((s) => ({ [s.key]: s.values[i] })))),
     });
 
-    // Zonas (barras apiladas por servicio)
     tarjeta("r-zonas", Object.assign({ series }, barrasApiladas(d.zonas, series, (r) => `${r.zona}|${r.ciudad}`,
       (r) => ({ label: r.zona, title: `${r.zona} · ${r.ciudad}` }), "monto_pagado", fmt.usd0,
       [{ label: "Zona", get: (r) => r.label }, { label: "Ciudad", get: (r) => r.ciudad }], "Zonas con mayor monto cobrado")));
 
-    // Métodos de pago (barras apiladas por servicio)
     tarjeta("r-metodos", Object.assign({ series }, barrasApiladas(d.metodos, series, (r) => r.metodo,
       (r) => ({ label: r.metodo }), "servicios", fmt.int, [{ label: "Método", get: (r) => r.label }], "Servicios por método de pago")));
   }
 
-  /** Agrupa filas {servicio, medida} en barras horizontales apiladas por servicio. */
   function barrasApiladas(datos, series, claveDe, etiquetaDe, medida, formato, colsIniciales, aria) {
     const grupos = new Map();
     for (const r of datos) {
@@ -369,7 +348,6 @@
     };
   }
 
-  // ------------------------------------------------------------------ CLIENTES
   function renderClientes(d) {
     const it = d.integracion;
     const totalMonto = d.segmentos_total.reduce((a, r) => a + r.monto_pagado, 0);
@@ -433,7 +411,6 @@
     ], d.top);
   }
 
-  // ------------------------------------------------------------------ DELIVERY
   function renderDelivery(d) {
     const k = d.kpis;
     const delivery = [SERIES[1]];
@@ -470,7 +447,6 @@
     ], d.productos);
   }
 
-  // ------------------------------------------------------------------ VIAJES
   function renderViajes(d) {
     const k = d.kpis;
     const viajes = [SERIES[0]];
@@ -508,7 +484,6 @@
     ], d.conductores);
   }
 
-  // ------------------------------------------------------------------ ETL
   function renderEtl(d) {
     const ultima = d.ejecuciones[0];
     const unicos = (tipo) => new Set(d.incidencias.filter((r) => r.tipo === tipo).map((r) => `${r.entidad}|${r.id_origen}`)).size;
@@ -562,7 +537,6 @@
     p.hidden = false;
   }
 
-  // ------------------------------------------------------------------ acciones ETL
   const ETIQUETAS = {
     viajes_nuevos: "Viajes nuevos", viajes_completados: "Viajes en curso completados",
     clientes_nuevos: "Clientes nuevos", clientes_actualizados: "Clientes actualizados",
@@ -622,7 +596,6 @@
 
   $$("[data-accion]").forEach((b) => b.addEventListener("click", () => accion(b.dataset.accion)));
 
-  // ------------------------------------------------------------------ carga de datos
   const RENDER = { resumen: renderResumen, clientes: renderClientes, delivery: renderDelivery, viajes: renderViajes, etl: renderEtl };
 
   function parametros(tab) {
@@ -640,14 +613,14 @@
     const clave = `${tab}?${new URLSearchParams(params)}`;
     const panel = $(`#panel-${tab}`);
     const id = ++requestId;
-    panel.classList.add("is-loading");   // conserva el render anterior, atenuado
+    panel.classList.add("is-loading");
     try {
       let datos = cache.get(clave);
       if (!datos) {
         datos = await api(tab, params);
         cache.set(clave, datos);
       }
-      if (id !== requestId) return;      // llegó una petición más reciente
+      if (id !== requestId) return;
       mostrarAlerta("");
       RENDER[tab](datos);
     } catch (err) {
@@ -676,7 +649,6 @@
     select.value = valores.includes(actual) ? actual : "";
   }
 
-  // ------------------------------------------------------------------ pestañas y filtros
   function sincronizarFormulario() {
     const form = $("#filtros");
     form.anio.value = state.anio;
@@ -745,7 +717,6 @@
   });
   form.addEventListener("submit", (ev) => ev.preventDefault());
 
-  // ------------------------------------------------------------------ tema
   const TEMAS = [["", "Sistema"], ["light", "Claro"], ["dark", "Oscuro"]];
   function aplicarTema(valor) {
     if (valor) document.documentElement.setAttribute("data-theme", valor);
@@ -759,11 +730,10 @@
     aplicarTema(siguiente);
     try {
       if (siguiente) localStorage.setItem("movigo-tema", siguiente); else localStorage.removeItem("movigo-tema");
-    } catch (e) { /* sin almacenamiento: el cambio dura hasta recargar */ }
+    } catch (e) {}
   });
   aplicarTema(document.documentElement.getAttribute("data-theme") || "");
 
-  // ------------------------------------------------------------------ inicio
   window.addEventListener("hashchange", () => {
     leerHash();
     sincronizarFormulario();

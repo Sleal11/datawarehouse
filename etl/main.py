@@ -1,15 +1,3 @@
-"""Proceso ETL automático de MoviGo.
-
-    python -m etl.main               # incremental: solo lo nuevo o modificado
-    python -m etl.main --completo    # reprocesa todo el histórico (también idempotente)
-
-Etapas:
-  1. EXTRACCIÓN     SQL (viajes) y MongoDB (delivery), usando marcas de agua.
-  2. TRANSFORMACIÓN limpieza, homologación e integración de clientes y ubicaciones.
-  3. CARGA          UPSERT de dimensiones y luego de hechos, en UNA transacción:
-                    si algo falla no se guarda nada y el DWH queda como estaba.
-Cada ejecución queda registrada en etl_control.etl_ejecucion.
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,18 +7,18 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-if __package__ in (None, ""):  # permite también: python etl/main.py
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from etl.config import LOG_LEVEL, RAIZ_PROYECTO  # noqa: E402
-from etl.db import conectar_delivery, conectar_dwh, conectar_viajes  # noqa: E402
-from etl.extraction import mongo_delivery, sql_viajes  # noqa: E402
-from etl.loading import control, dimensiones, hechos  # noqa: E402
-from etl.transformation import clientes as tr_clientes  # noqa: E402
-from etl.transformation import delivery as tr_delivery  # noqa: E402
-from etl.transformation import viajes as tr_viajes  # noqa: E402
-from etl.transformation.homologacion import CatalogoUbicaciones  # noqa: E402
-from etl.transformation.incidencias import Incidencias  # noqa: E402
+from etl.config import LOG_LEVEL, RAIZ_PROYECTO
+from etl.db import conectar_delivery, conectar_dwh, conectar_viajes
+from etl.extraction import mongo_delivery, sql_viajes
+from etl.loading import control, dimensiones, hechos
+from etl.transformation import clientes as tr_clientes
+from etl.transformation import delivery as tr_delivery
+from etl.transformation import viajes as tr_viajes
+from etl.transformation.homologacion import CatalogoUbicaciones
+from etl.transformation.incidencias import Incidencias
 
 log = logging.getLogger("etl")
 MARCA_INICIAL = datetime(1900, 1, 1)
@@ -55,7 +43,6 @@ def configurar_log() -> None:
 
 
 def ejecutar(completo: bool = False) -> dict:
-    """Ejecuta el ETL de punta a punta y devuelve un resumen de la ejecución."""
     configurar_log()
     inicio = time.perf_counter()
     conn_dwh = conectar_dwh()
@@ -64,13 +51,11 @@ def ejecutar(completo: bool = False) -> dict:
     ejecucion_id = control.iniciar_ejecucion(conn_dwh, modo)
     log.info("=== ETL MoviGo - ejecución #%d (modo %s) ===", ejecucion_id, modo)
 
-    # Con modo completo no hay filtros; en incremental, una entidad sin marca se lee desde el inicio
     marcas = {} if modo == "COMPLETO" else {e: marcas_guardadas.get(e, MARCA_INICIAL) for e in ENTIDADES_MARCA}
     extraidas, cargadas = {}, {}
     inc = Incidencias()
     conn_viajes = cliente_mongo = None
     try:
-        # ------------------------------------------------------------ 1. EXTRACCIÓN
         log.info("[1/3] EXTRACCIÓN")
         conn_viajes = conectar_viajes()
         datos_v = sql_viajes.extraer_todo(conn_viajes, marcas)
@@ -79,11 +64,10 @@ def ejecutar(completo: bool = False) -> dict:
         extraidas = {f"viajes.{k}": len(v) for k, v in datos_v.items()}
         extraidas.update({f"delivery.{k}": len(v) for k, v in datos_d.items() if not k.startswith("_")})
 
-        # ------------------------------------------------------------ 2. TRANSFORMACIÓN
         log.info("[2/3] TRANSFORMACIÓN Y HOMOLOGACIÓN")
         cur = conn_dwh.cursor()
         catalogo = CatalogoUbicaciones()
-        for u in datos_v["ubicaciones"]:  # catálogo maestro de zonas (app de viajes)
+        for u in datos_v["ubicaciones"]:
             catalogo.registrar(u["ciudad"], u["zona"], u["estado"], u["latitud"], u["longitud"], "SQL_VIAJES")
         dimensiones.leer_ubicaciones_existentes(cur, catalogo)
 
@@ -101,7 +85,6 @@ def ejecutar(completo: bool = False) -> dict:
         log.info("  %d clientes, %d viajes, %d pedidos, %d líneas de pedido transformados",
                  len(clientes), len(f_viajes), len(f_pedidos), len(f_detalles))
 
-        # ------------------------------------------------------------ 3. CARGA
         log.info("[3/3] CARGA EN EL DATA WAREHOUSE")
         mapas = {"metodo_pago": dimensiones.mapa_metodos_pago(cur)}
         mapas["ubicacion"], cargadas["dim_ubicacion"] = dimensiones.cargar_ubicaciones(cur, catalogo)
@@ -123,7 +106,7 @@ def ejecutar(completo: bool = False) -> dict:
         control.guardar_incidencias(cur, ejecucion_id, inc)
         nuevas = {**sql_viajes.nuevas_marcas(datos_v), **mongo_delivery.nuevas_marcas(datos_d)}
         control.guardar_marcas(cur, nuevas, ejecucion_id)
-        conn_dwh.commit()  # <- todo o nada
+        conn_dwh.commit()
         cur.close()
 
         for tabla, r in cargadas.items():
@@ -155,7 +138,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         ejecutar(completo=args.completo)
-    except Exception:  # noqa: BLE001 - el detalle ya quedó en el log
+    except Exception:
         return 1
     return 0
 

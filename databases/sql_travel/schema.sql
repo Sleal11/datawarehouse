@@ -1,13 +1,3 @@
--- =====================================================================
---  MoviGo Viajes - Base de datos operativa (OLTP) - PostgreSQL
---  Modelo relacional normalizado (3FN) de la aplicación de viajes.
---  Script idempotente: puede ejecutarse varias veces sin error.
--- =====================================================================
-
--- ---------------------------------------------------------------------
--- Función de auditoría: mantiene "actualizado_en" en cada UPDATE.
--- El ETL usa esta columna para la extracción incremental.
--- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_set_actualizado_en()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -16,23 +6,17 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- ---------------------------------------------------------------------
--- UBICACIONES: zonas/sectores donde opera el servicio.
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ubicaciones (
     ubicacion_id    SERIAL PRIMARY KEY,
     ciudad          VARCHAR(60)  NOT NULL,
     zona            VARCHAR(80)  NOT NULL,
-    estado          VARCHAR(60)  NOT NULL,          -- estado del país (Zulia, Distrito Capital)
+    estado          VARCHAR(60)  NOT NULL,
     latitud         NUMERIC(9,6),
     longitud        NUMERIC(9,6),
     actualizado_en  TIMESTAMP    NOT NULL DEFAULT now(),
     CONSTRAINT uq_ubicaciones_ciudad_zona UNIQUE (ciudad, zona)
 );
 
--- ---------------------------------------------------------------------
--- CLIENTES (pasajeros)
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS clientes (
     cliente_id        SERIAL PRIMARY KEY,
     cedula            VARCHAR(15)  NOT NULL,
@@ -41,7 +25,7 @@ CREATE TABLE IF NOT EXISTS clientes (
     email             VARCHAR(120) NOT NULL,
     telefono          VARCHAR(20),
     fecha_nacimiento  DATE,
-    ubicacion_id      INT REFERENCES ubicaciones(ubicacion_id),   -- zona de residencia
+    ubicacion_id      INT REFERENCES ubicaciones(ubicacion_id),
     fecha_registro    TIMESTAMP    NOT NULL DEFAULT now(),
     activo            BOOLEAN      NOT NULL DEFAULT TRUE,
     actualizado_en    TIMESTAMP    NOT NULL DEFAULT now(),
@@ -49,9 +33,6 @@ CREATE TABLE IF NOT EXISTS clientes (
     CONSTRAINT uq_clientes_email  UNIQUE (email)
 );
 
--- ---------------------------------------------------------------------
--- CONDUCTORES
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS conductores (
     conductor_id           SERIAL PRIMARY KEY,
     cedula                 VARCHAR(15)  NOT NULL,
@@ -68,10 +49,6 @@ CREATE TABLE IF NOT EXISTS conductores (
     CONSTRAINT uq_conductores_licencia UNIQUE (licencia)
 );
 
--- ---------------------------------------------------------------------
--- TARIFAS: versiones de tarifa por categoría de servicio.
--- Una categoría puede tener varias versiones (cambio de precios).
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tarifas (
     tarifa_id       SERIAL PRIMARY KEY,
     categoria       VARCHAR(20)   NOT NULL
@@ -87,9 +64,6 @@ CREATE TABLE IF NOT EXISTS tarifas (
     CONSTRAINT uq_tarifas_categoria_vigencia UNIQUE (categoria, vigente_desde)
 );
 
--- ---------------------------------------------------------------------
--- VEHICULOS: cada vehículo pertenece a un conductor.
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehiculos (
     vehiculo_id     SERIAL PRIMARY KEY,
     conductor_id    INT          NOT NULL REFERENCES conductores(conductor_id),
@@ -104,14 +78,10 @@ CREATE TABLE IF NOT EXISTS vehiculos (
     CONSTRAINT uq_vehiculos_placa UNIQUE (placa)
 );
 
--- ---------------------------------------------------------------------
--- VIAJES: transacción principal del negocio.
--- Las fechas se guardan en hora local (America/Caracas).
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS viajes (
     viaje_id              SERIAL PRIMARY KEY,
     cliente_id            INT           NOT NULL REFERENCES clientes(cliente_id),
-    conductor_id          INT           REFERENCES conductores(conductor_id),  -- NULL si se canceló antes de asignar
+    conductor_id          INT           REFERENCES conductores(conductor_id),
     vehiculo_id           INT           REFERENCES vehiculos(vehiculo_id),
     tarifa_id             INT           NOT NULL REFERENCES tarifas(tarifa_id),
     origen_ubicacion_id   INT           NOT NULL REFERENCES ubicaciones(ubicacion_id),
@@ -132,10 +102,6 @@ CREATE TABLE IF NOT EXISTS viajes (
     CONSTRAINT ck_viajes_fechas CHECK (fecha_fin IS NULL OR fecha_inicio IS NULL OR fecha_fin >= fecha_inicio)
 );
 
--- ---------------------------------------------------------------------
--- PAGOS: un viaje puede tener varios intentos de pago
--- (p. ej. una tarjeta rechazada y luego un pago aprobado).
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS pagos (
     pago_id         SERIAL PRIMARY KEY,
     viaje_id        INT           NOT NULL REFERENCES viajes(viaje_id),
@@ -150,9 +116,6 @@ CREATE TABLE IF NOT EXISTS pagos (
     actualizado_en  TIMESTAMP     NOT NULL DEFAULT now()
 );
 
--- ---------------------------------------------------------------------
--- Índices de apoyo (claves foráneas y extracción incremental)
--- ---------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS ix_clientes_actualizado   ON clientes (actualizado_en);
 CREATE INDEX IF NOT EXISTS ix_conductores_actualizado ON conductores (actualizado_en);
 CREATE INDEX IF NOT EXISTS ix_vehiculos_conductor    ON vehiculos (conductor_id);
@@ -163,9 +126,6 @@ CREATE INDEX IF NOT EXISTS ix_viajes_actualizado     ON viajes (actualizado_en);
 CREATE INDEX IF NOT EXISTS ix_pagos_viaje            ON pagos (viaje_id);
 CREATE INDEX IF NOT EXISTS ix_pagos_actualizado      ON pagos (actualizado_en);
 
--- ---------------------------------------------------------------------
--- Triggers de auditoría
--- ---------------------------------------------------------------------
 DO $$
 DECLARE
     t TEXT;

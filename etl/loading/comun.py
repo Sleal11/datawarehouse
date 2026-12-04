@@ -1,12 +1,3 @@
-"""UPSERT genérico e idempotente para dimensiones y hechos.
-
-INSERT ... ON CONFLICT (clave natural) DO UPDATE ... WHERE <hay cambios>
-  - Si la fila no existe            -> se inserta.
-  - Si existe y algún valor cambió  -> se actualiza.
-  - Si existe y es idéntica         -> no se toca (no genera duplicados ni
-                                       escrituras innecesarias).
-`RETURNING (xmax = 0)` permite distinguir inserciones de actualizaciones.
-"""
 from __future__ import annotations
 
 from psycopg2.extras import execute_values
@@ -14,16 +5,8 @@ from psycopg2.extras import execute_values
 
 def upsert(cur, tabla: str, claves: tuple[str, ...], filas: list[dict],
            sin_actualizar: tuple[str, ...] = (), sin_comparar: tuple[str, ...] = ()) -> dict:
-    """Inserta o actualiza `filas` (lista de dicts con las mismas columnas) en `tabla`.
-
-    claves:          columnas de la restricción UNIQUE (clave natural)
-    sin_actualizar:  columnas que solo se escriben al insertar (p. ej. 'fuente')
-    sin_comparar:    columnas que se actualizan pero no cuentan como "cambio"
-                     (p. ej. etl_ejecucion_id)
-    """
     if not filas:
         return {"insertadas": 0, "actualizadas": 0}
-    # Evita "ON CONFLICT DO UPDATE command cannot affect row a second time"
     unicas = {tuple(f[c] for c in claves): f for f in filas}
     filas = list(unicas.values())
 
@@ -45,6 +28,5 @@ def upsert(cur, tabla: str, claves: tuple[str, ...], filas: list[dict],
 
 
 def mapa_claves(cur, tabla: str, columna_origen: str, columna_key: str) -> dict:
-    """Devuelve {clave_natural: clave_sustituta} de una dimensión."""
     cur.execute(f"SELECT {columna_origen}, {columna_key} FROM {tabla} WHERE {columna_key} <> -1")
     return dict(cur.fetchall())
