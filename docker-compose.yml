@@ -1,0 +1,65 @@
+# Tres servidores independientes:
+#   - viajes-db   : base operativa de la app de viajes (PostgreSQL)
+#   - delivery-db : base operativa de la app de delivery (MongoDB)
+#   - dwh-db      : Data Warehouse centralizado (PostgreSQL)
+# Las credenciales se leen del archivo .env (ver .env.example).
+# Las estructuras (tablas, colecciones, índices) se crean con:
+#   python scripts/init_databases.py
+
+services:
+  viajes-db:
+    image: postgres:16
+    container_name: movigo_viajes_db
+    environment:
+      POSTGRES_DB: ${VIAJES_DB_NAME}
+      POSTGRES_USER: ${VIAJES_DB_USER}
+      POSTGRES_PASSWORD: ${VIAJES_DB_PASSWORD}
+      TZ: America/Caracas
+    ports:
+      - "${VIAJES_DB_PORT}:5432"
+    volumes:
+      - viajes_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VIAJES_DB_USER} -d ${VIAJES_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  delivery-db:
+    image: mongo:7.0
+    container_name: movigo_delivery_db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${DELIVERY_DB_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${DELIVERY_DB_PASSWORD}
+    ports:
+      - "${DELIVERY_DB_PORT}:27017"
+    volumes:
+      - delivery_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dwh-db:
+    image: postgres:16
+    container_name: movigo_dwh_db
+    environment:
+      POSTGRES_DB: ${DWH_DB_NAME}
+      POSTGRES_USER: ${DWH_DB_USER}
+      POSTGRES_PASSWORD: ${DWH_DB_PASSWORD}
+      TZ: America/Caracas
+    ports:
+      - "${DWH_DB_PORT}:5432"
+    volumes:
+      - dwh_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DWH_DB_USER} -d ${DWH_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  viajes_data:
+  delivery_data:
+  dwh_data:

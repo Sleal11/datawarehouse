@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoviGo · Panel analítico</title>
+  <meta name="description" content="Panel analítico del Data Warehouse de MoviGo: viajes y delivery integrados.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#resumen" aria-label="MoviGo, inicio del panel">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8"/>
+          <path d="M8 22V10l8 8 8-8v12" />
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">MoviGo</span>
+          <span class="brand-sub">Data Warehouse · Panel analítico</span>
+        </span>
+      </a>
+      <div class="topbar-meta">
+        <span class="data-range" id="rango-datos"></span>
+        <span class="etl-pill" id="estado-etl" hidden></span>
+        <button class="icon-button" id="tema" type="button" aria-label="Cambiar tema">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13a6.5 6.5 0 0 0 0-13z" class="fill"/></svg>
+          <span id="tema-texto">Sistema</span>
+        </button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Secciones del panel">
+      <button role="tab" id="tab-resumen" aria-controls="panel-resumen" data-tab="resumen">Resumen</button>
+      <button role="tab" id="tab-clientes" aria-controls="panel-clientes" data-tab="clientes">Clientes</button>
+      <button role="tab" id="tab-delivery" aria-controls="panel-delivery" data-tab="delivery">Delivery</button>
+      <button role="tab" id="tab-viajes" aria-controls="panel-viajes" data-tab="viajes">Viajes</button>
+      <button role="tab" id="tab-etl" aria-controls="panel-etl" data-tab="etl">ETL y calidad</button>
+    </nav>
+  </header>
+
+  <div class="page">
+    <form class="filters" id="filtros" aria-label="Filtros">
+      <label class="field">
+        <span class="field-label">Año</span>
+        <select name="anio" id="f-anio"><option value="">Todos</option></select>
+      </label>
+      <div class="field segmented" id="f-servicio" role="radiogroup" aria-labelledby="f-servicio-label">
+        <span class="field-label" id="f-servicio-label">Servicio</span>
+        <div class="segmented-options">
+          <label><input type="radio" name="servicio" value="" checked><span>Todos</span></label>
+          <label><input type="radio" name="servicio" value="Viajes"><span>Viajes</span></label>
+          <label><input type="radio" name="servicio" value="Delivery"><span>Delivery</span></label>
+        </div>
+      </div>
+      <label class="field">
+        <span class="field-label">Ciudad</span>
+        <select name="ciudad" id="f-ciudad"><option value="">Todas</option></select>
+      </label>
+      <button type="reset" class="link-button" id="f-reset">Restablecer</button>
+      <p class="filters-note" id="filtros-nota"></p>
+    </form>
+
+    <div class="alert" id="alerta" role="alert" hidden></div>
+
+    <!-- ============================================================ RESUMEN -->
+    <main>
+      <section class="panel" id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
+        <div class="overview">
+          <article class="card hero-card">
+            <h2 class="card-title">Monto cobrado</h2>
+            <p class="hero-value" id="r-monto">—</p>
+            <p class="hero-sub" id="r-monto-sub"></p>
+            <div class="segbar-wrap" id="r-reparto"></div>
+            <div class="legend" id="r-reparto-leyenda"></div>
+          </article>
+          <div class="tiles" id="r-tiles"></div>
+        </div>
+
+        <article class="card" data-chart="r-mensual">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Monto cobrado por mes</h2>
+              <p class="card-sub">Pagos aprobados, en USD</p>
+            </div>
+            <div class="card-tools">
+              <div class="legend" data-legend></div>
+              <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+            </div>
+          </header>
+          <div class="chart" data-plot></div>
+          <div class="table-wrap" data-table hidden></div>
+          <p class="card-foot" data-foot></p>
+        </article>
+
+        <div class="grid-2">
+          <article class="card" data-chart="r-dias">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Servicios por día de la semana</h2>
+                <p class="card-sub">Cantidad de viajes y pedidos</p>
+              </div>
+              <div class="card-tools">
+                <div class="legend" data-legend></div>
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="r-horas">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Servicios por hora del día</h2>
+                <p class="card-sub">Hora local de Venezuela (UTC−4)</p>
+              </div>
+              <div class="card-tools">
+                <div class="legend" data-legend></div>
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="r-zonas">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Zonas con mayor monto cobrado</h2>
+                <p class="card-sub">Top 10 · origen del viaje o destino del pedido</p>
+              </div>
+              <div class="card-tools">
+                <div class="legend" data-legend></div>
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="r-metodos">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Métodos de pago</h2>
+                <p class="card-sub">Cantidad de servicios por método</p>
+              </div>
+              <div class="card-tools">
+                <div class="legend" data-legend></div>
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================================================ CLIENTES -->
+      <section class="panel" id="panel-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
+        <div class="tiles tiles--wide" id="c-tiles"></div>
+
+        <div class="grid-2">
+          <article class="card" data-chart="c-segmentos">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Monto cobrado por segmento de cliente</h2>
+                <p class="card-sub">Cada barra se divide según el servicio que generó el gasto</p>
+              </div>
+              <div class="card-tools">
+                <div class="legend" data-legend></div>
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="c-gasto">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Gasto promedio por cliente</h2>
+                <p class="card-sub">Monto cobrado ÷ clientes activos del segmento</p>
+              </div>
+              <div class="card-tools">
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Clientes con mayor gasto</h2>
+              <p class="card-sub">Top 10 de la dimensión de clientes integrada</p>
+            </div>
+          </header>
+          <div class="table-wrap" id="c-top"></div>
+        </article>
+      </section>
+
+      <!-- ============================================================ DELIVERY -->
+      <section class="panel" id="panel-delivery" role="tabpanel" aria-labelledby="tab-delivery" hidden>
+        <div class="tiles tiles--wide" id="d-tiles"></div>
+        <div class="grid-2">
+          <article class="card" data-chart="d-categorias">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Monto cobrado por categoría de comercio</h2>
+                <p class="card-sub">Pedidos de la app de delivery</p>
+              </div>
+              <div class="card-tools">
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="d-comercios">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Comercios con mayor monto cobrado</h2>
+                <p class="card-sub">Top 10</p>
+              </div>
+              <div class="card-tools">
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+        </div>
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Productos más vendidos</h2>
+              <p class="card-sub">Top 10 por unidades · sólo pedidos completados (fact_detalle_pedido)</p>
+            </div>
+          </header>
+          <div class="table-wrap" id="d-productos"></div>
+        </article>
+      </section>
+
+      <!-- ============================================================ VIAJES -->
+      <section class="panel" id="panel-viajes" role="tabpanel" aria-labelledby="tab-viajes" hidden>
+        <div class="tiles tiles--wide" id="v-tiles"></div>
+        <div class="grid-2">
+          <article class="card" data-chart="v-categorias">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Monto cobrado por categoría de tarifa</h2>
+                <p class="card-sub">Viajes de la app de transporte</p>
+              </div>
+              <div class="card-tools">
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+          <article class="card" data-chart="v-rutas">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Rutas más frecuentes</h2>
+                <p class="card-sub">Top 10 · zona de origen → zona de destino</p>
+              </div>
+              <div class="card-tools">
+                <button class="toggle" type="button" data-toggle-table aria-pressed="false">Tabla</button>
+              </div>
+            </header>
+            <div class="chart" data-plot></div>
+            <div class="table-wrap" data-table hidden></div>
+          </article>
+        </div>
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Conductores con más viajes completados</h2>
+              <p class="card-sub">Top 10</p>
+            </div>
+          </header>
+          <div class="table-wrap" id="v-conductores"></div>
+        </article>
+      </section>
+
+      <!-- ============================================================ ETL -->
+      <section class="panel" id="panel-etl" role="tabpanel" aria-labelledby="tab-etl" hidden>
+        <article class="card actions-card">
+          <div>
+            <h2 class="card-title">Demostración de la carga incremental</h2>
+            <p class="card-sub">1) Genere actividad nueva en PostgreSQL y MongoDB. 2) Ejecute el ETL: sólo se extraen los registros posteriores a la marca de agua.</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button" data-accion="simular">Simular actividad nueva</button>
+            <button type="button" class="button button--primary" data-accion="etl">Ejecutar ETL incremental</button>
+            <button type="button" class="button" data-accion="etl-completo">Recarga completa</button>
+          </div>
+          <div class="action-result" id="e-resultado" aria-live="polite" hidden></div>
+        </article>
+
+        <div class="tiles tiles--wide" id="e-tiles"></div>
+
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Historial de ejecuciones</h2>
+              <p class="card-sub">etl_control.etl_ejecucion · últimas 15</p>
+            </div>
+          </header>
+          <div class="table-wrap" id="e-ejecuciones"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Marcas de agua</h2>
+                <p class="card-sub">Última modificación procesada por entidad, en la hora de cada origen (PostgreSQL: UTC−4; MongoDB: UTC)</p>
+              </div>
+            </header>
+            <div class="table-wrap" id="e-marcas"></div>
+          </article>
+          <article class="card">
+            <header class="card-head">
+              <div>
+                <h2 class="card-title">Filas en el Data Warehouse</h2>
+                <p class="card-sub">Esquema dwh</p>
+              </div>
+            </header>
+            <div class="table-wrap" id="e-tablas"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h2 class="card-title">Incidencias de calidad de datos</h2>
+              <p class="card-sub">Rechazos (no se cargan) y advertencias (se cargan con el miembro «Desconocido»)</p>
+            </div>
+          </header>
+          <div class="table-wrap" id="e-incidencias"></div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Proyecto final · Base de Datos II · Todas las cifras provienen del Data Warehouse (PostgreSQL).
+    </footer>
+  </div>
+
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
